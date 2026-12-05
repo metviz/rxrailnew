@@ -524,7 +524,7 @@ class LocationTaskHandler extends TaskHandler {
       final prefs = await SharedPreferences.getInstance();
       DateTime? carConnect, carDisconnect;
       // Only mid-trip: the reload is disk IO on every 5 s tick.
-      if (_parkState.lastDriving != null && !_parkState.fired) {
+      if (_parkState.lastDriving != null && _parkState.firedAt == null) {
         await prefs.reload();
         DateTime? at(String key) {
           final ms = prefs.getInt(key);

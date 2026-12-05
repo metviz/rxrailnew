@@ -6,21 +6,26 @@ const String kParkReminderEnabledKey = 'isParkReminderEnabled';
 /// At or above this (~18 km/h) the user is driving.
 const double kParkDrivingSpeed = 5.0;
 
-/// Time without a driving-speed fix before the car counts as parked. Long
-/// enough to sit out most red lights; tune from field logs.
-// ponytail: speed + timer only, so a 90 s jam or GPS dropout also fires.
-// Car-Bluetooth disconnect or activity recognition is the upgrade path.
-const Duration kParkDelay = Duration(seconds: 90);
+/// Time without a driving-speed fix before the car counts as parked, when
+/// no car Bluetooth says otherwise. 90 s fired at a 119 s stop at a light
+/// (field log 2026-12-05); tune from further logs.
+// ponytail: speed + timer only, so a longer jam or a GPS dropout also fires.
+// Activity recognition is the upgrade path for cars without Bluetooth.
+const Duration kParkDelay = Duration(seconds: 150);
+
+/// After a reminder, driving fixes this soon do not start a new trip:
+/// shuffling the car into another space must not remind twice.
+const Duration kReparkWindow = Duration(seconds: 60);
 
 const int kParkReminderNotificationId = 7275;
 const String kParkReminderTitle = 'Parked? Look before you lock';
 const String kParkReminderBody = 'Check for kids, pets and belongings.';
 
 /// Park-detection state: the last driving-speed fix (null = no drive yet)
-/// and whether its reminder has already fired.
-typedef ParkState = ({DateTime? lastDriving, bool fired});
+/// and when its reminder fired (null = not yet).
+typedef ParkState = ({DateTime? lastDriving, DateTime? firedAt});
 
-const ParkState kParkIdle = (lastDriving: null, fired: false);
+const ParkState kParkIdle = (lastDriving: null, firedAt: null);
 
 /// Without a driving fix for this long, a car-Bluetooth disconnect means
 /// parked. Rides out a mid-drive Bluetooth glitch: the next driving fix
@@ -53,11 +58,14 @@ const String kCarNameKey = 'carBtName';
     ParkState state, double speed, DateTime fixTime, DateTime now,
     {DateTime? carConnect, DateTime? carDisconnect}) {
   final last = state.lastDriving;
-  if (speed >= kParkDrivingSpeed && (last == null || fixTime.isAfter(last))) {
-    state = (lastDriving: fixTime, fired: false);
+  final firedAt = state.firedAt;
+  if (speed >= kParkDrivingSpeed &&
+      (last == null || fixTime.isAfter(last)) &&
+      (firedAt == null || fixTime.difference(firedAt) >= kReparkWindow)) {
+    state = (lastDriving: fixTime, firedAt: null);
   }
   final driving = state.lastDriving;
-  if (state.fired || driving == null) {
+  if (state.firedAt != null || driving == null) {
     return (state: state, fire: false, via: null);
   }
   final stopped = now.difference(driving);
@@ -74,5 +82,5 @@ const String kCarNameKey = 'carBtName';
     via = 'timer';
   }
   if (via == null) return (state: state, fire: false, via: null);
-  return (state: (lastDriving: driving, fired: true), fire: true, via: via);
+  return (state: (lastDriving: driving, firedAt: now), fire: true, via: via);
 }

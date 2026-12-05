@@ -1,5 +1,6 @@
 package com.rxrail.app
 
+import android.bluetooth.BluetoothManager
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -34,9 +35,21 @@ class MainActivity : FlutterActivity() {
                         result.success(openAutoStartSettings())
                     "openAppDetailsSettings" ->
                         result.success(openAppDetailsSettings())
+                    "getPairedBluetoothDevices" ->
+                        result.success(pairedBluetoothDevices())
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /** Paired devices for the park reminder's car picker; empty without
+     *  BLUETOOTH_CONNECT or with Bluetooth off. */
+    private fun pairedBluetoothDevices(): List<Map<String, String>> = try {
+        getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices
+            ?.map { mapOf("name" to (it.name ?: it.address), "address" to it.address) }
+            ?: emptyList()
+    } catch (e: SecurityException) {
+        emptyList()
     }
 
     /**

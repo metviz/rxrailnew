@@ -57,6 +57,19 @@ class SettingView extends GetView<SettingController> {
                       value: controller.isCrashHotspotsEnabled,
                       onChanged: controller.toggleCrashHotspots,
                     ),
+                    SizedBox(height: 20.h),
+                    _buildToggleItem(
+                      title: 'Park reminder',
+                      subtitle:
+                          'When you park, remind you to check for kids, pets and belongings',
+                      value: controller.isParkReminderEnabled,
+                      onChanged: controller.toggleParkReminder,
+                    ),
+                    Obx(
+                      () => controller.isParkReminderEnabled.value
+                          ? _buildCarBluetoothItem()
+                          : const SizedBox.shrink(),
+                    ),
                   ],
                 ),
               ),
@@ -592,6 +605,66 @@ class SettingView extends GetView<SettingController> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildCarBluetoothItem() {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        'Car Bluetooth',
+        style: TextStyle(
+          fontSize: 14.sp,
+          fontWeight: FontWeight.w600,
+          color: Colors.black,
+        ),
+      ),
+      subtitle: Text(
+        controller.carBluetoothName.value.isEmpty
+            ? 'Auto-detect. Pick your car for a faster, surer reminder'
+            : controller.carBluetoothName.value,
+        style: TextStyle(
+          fontSize: 14.sp,
+          color: Colors.grey[600],
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: _pickCarBluetooth,
+    );
+  }
+
+  Future<void> _pickCarBluetooth() async {
+    final devices = await controller.pairedBluetoothDevices();
+    Get.dialog(
+      SimpleDialog(
+        title: const Text('Car Bluetooth'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () {
+              controller.setCarBluetooth(null);
+              Get.back();
+            },
+            child: const Text('Auto-detect'),
+          ),
+          for (final d in devices)
+            SimpleDialogOption(
+              onPressed: () {
+                controller.setCarBluetooth(d);
+                Get.back();
+              },
+              child: Text(d.name),
+            ),
+          if (devices.isEmpty)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 8, 24, 0),
+              child: Text(
+                'No paired devices. Turn Bluetooth on and allow '
+                'Nearby devices for RXrail.',
+              ),
+            ),
+        ],
+      ),
     );
   }
 

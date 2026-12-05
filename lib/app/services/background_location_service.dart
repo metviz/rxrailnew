@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'dart:developer' as dev;
 import 'package:RXrail/app/services/crash_hotspots.dart';
+import 'package:RXrail/app/services/park_reminder.dart';
 import 'package:RXrail/app/services/crossing_cache_service.dart';
 import 'package:RXrail/app/services/background_watchdog_service.dart';
 import 'package:RXrail/app/services/geofence_safety_net_service.dart';
@@ -366,6 +367,31 @@ Future<int> _showCrossingAlert(
 /// Advisory notice for a crash-prone place. Its own default-importance
 /// channel, not the alarm one: a statistical hazard must not sound like a
 /// train, and the user can mute it without touching crossing alerts.
+/// Heads-up, audible park reminder. Own channel: Android locks a channel's
+/// sound and importance at creation.
+Future<void> _showParkReminder(FlutterLocalNotificationsPlugin plugin) async {
+  await plugin.show(
+    kParkReminderNotificationId,
+    kParkReminderTitle,
+    kParkReminderBody,
+    const NotificationDetails(
+      android: AndroidNotificationDetails(
+        'park_reminder_v1',
+        'Park Reminder',
+        channelDescription:
+            'Reminder to check for kids, pets and belongings after parking',
+        importance: Importance.high,
+        priority: Priority.high,
+        playSound: true,
+        enableVibration: true,
+        visibility: NotificationVisibility.public,
+        autoCancel: true,
+        icon: '@mipmap/ic_launcher',
+      ),
+    ),
+  );
+}
+
 Future<void> _showHotspotAlert(
     FlutterLocalNotificationsPlugin plugin, Hotspot spot) async {
   await plugin.show(
@@ -489,6 +515,38 @@ class LocationTaskHandler extends TaskHandler {
 
   /// Voice alert; honours the warning-sound toggle. Never throws into the
   /// proximity tick — a TTS failure must not cost the visual alert.
+  ParkState _parkState = kParkIdle;
+
+  /// Park reminder (opt-in). Independent of the warnings toggle and the
+  /// accuracy gate; never throws into the crossing check.
+  Future<void> _checkParked(Position position, String source) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      DateTime? carDisconnect;
+      // Only mid-trip: the reload is disk IO on every 5 s tick.
+      if (_parkState.lastDriving != null && !_parkState.fired) {
+        await prefs.reload();
+        final ms = prefs.getInt(kCarDisconnectKey);
+        if (ms != null) {
+          carDisconnect = DateTime.fromMillisecondsSinceEpoch(ms);
+        }
+      }
+      final r = parkTick(
+          _parkState, position.speed, position.timestamp, DateTime.now(),
+          carDisconnect: carDisconnect);
+      _parkState = r.state;
+      if (!r.fire) return;
+      // Written by the UI isolate; see _checkHotspots.
+      await prefs.reload();
+      if (!(prefs.getBool(kParkReminderEnabledKey) ?? false)) return;
+      await TestLogger.log('[$source] 🅿️ PARKED — reminder', tag: 'BG');
+      if (_notifInitialized) await _showParkReminder(_notifPlugin);
+      await _speak('Parked. $kParkReminderBody', source);
+    } catch (e) {
+      await TestLogger.log('[$source] ⚠️ park check failed: $e', tag: 'BG');
+    }
+  }
+
   // Hotspot key -> last alert time; see kHotspotCooldown.
   final Map<String, DateTime> _hotspotAlerted = {};
 
@@ -587,6 +645,8 @@ class LocationTaskHandler extends TaskHandler {
           return;
         }
       }
+
+      await _checkParked(position, source);
 
       // 2. Accuracy gate — skip noisy fixes
       if (position.accuracy > 50) {

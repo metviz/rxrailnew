@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../services/crash_hotspots.dart';
+import '../../../services/park_reminder.dart';
 import '../../../services/test_logger.dart';
 import '../../crossing/controllers/crossing_controller.dart';
 
@@ -15,6 +17,9 @@ class SettingController extends GetxController {
   final RxBool isWarningsEnabled = true.obs;
   final RxDouble warningDistance = 200.0.obs; // in meters
   final RxBool isCrashHotspotsEnabled = false.obs;
+  final RxBool isParkReminderEnabled = false.obs;
+  /// Name of the car picked for the park reminder; empty = auto-detect.
+  final RxString carBluetoothName = ''.obs;
   /// Hotspots to draw on the map; empty while the toggle is off.
   final RxList<Hotspot> crashHotspots = <Hotspot>[].obs;
 
@@ -52,6 +57,9 @@ class SettingController extends GetxController {
     warningDistance.value = (prefs.getDouble('warningDistance') ?? 200.0).clamp(100.0, 500.0);
     isCrashHotspotsEnabled.value =
         prefs.getBool(kCrashHotspotsEnabledKey) ?? false;
+    isParkReminderEnabled.value =
+        prefs.getBool(kParkReminderEnabledKey) ?? false;
+    carBluetoothName.value = prefs.getString(kCarNameKey) ?? '';
     await _syncCrashHotspots();
     isWarningSoundEnabled.value = prefs.getBool('isWarningSoundEnabled') ?? true;
     isVibrationEnabled.value = prefs.getBool('isVibrationEnabled') ?? true;
@@ -63,6 +71,7 @@ class SettingController extends GetxController {
     await prefs.setBool('isWarningsEnabled', isWarningsEnabled.value);
     await prefs.setDouble('warningDistance', warningDistance.value);
     await prefs.setBool(kCrashHotspotsEnabledKey, isCrashHotspotsEnabled.value);
+    await prefs.setBool(kParkReminderEnabledKey, isParkReminderEnabled.value);
     await prefs.setBool('isWarningSoundEnabled', isWarningSoundEnabled.value);
     await prefs.setBool('isVibrationEnabled', isVibrationEnabled.value);
     await prefs.setString('distanceUnit', distanceUnit.value);
@@ -164,6 +173,44 @@ class SettingController extends GetxController {
     isCrashHotspotsEnabled.value = value;
     _syncCrashHotspots();
     _savePreferences();
+  }
+
+  void toggleParkReminder(bool value) {
+    isParkReminderEnabled.value = value;
+    _savePreferences();
+    // Lets a car-Bluetooth disconnect trigger the reminder at once; if
+    // denied it still fires from the GPS timer.
+    if (value) Permission.bluetoothConnect.request();
+  }
+
+  /// Paired Bluetooth devices as (name, address); empty if the permission
+  /// is denied or Bluetooth is off.
+  Future<List<({String name, String address})>> pairedBluetoothDevices() async {
+    try {
+      await Permission.bluetoothConnect.request();
+      final raw = await const MethodChannel('com.rxrail.app/oem_survival')
+          .invokeListMethod<Map<dynamic, dynamic>>('getPairedBluetoothDevices');
+      return [
+        for (final d in raw ?? const <Map<dynamic, dynamic>>[])
+          (name: d['name'] as String, address: d['address'] as String),
+      ];
+    } catch (e) {
+      await TestLogger.log('⚠️ paired devices failed: $e', tag: 'UI');
+      return [];
+    }
+  }
+
+  /// Picks the car whose disconnect means "parked"; null = auto-detect.
+  Future<void> setCarBluetooth(({String name, String address})? car) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (car == null) {
+      await prefs.remove(kCarAddressKey);
+      await prefs.remove(kCarNameKey);
+    } else {
+      await prefs.setString(kCarAddressKey, car.address);
+      await prefs.setString(kCarNameKey, car.name);
+    }
+    carBluetoothName.value = car?.name ?? '';
   }
 
   void updateWarningDistance(double value) {

@@ -1,5 +1,6 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class NotificationService {
   // ✅ SINGLETON: Use factory constructor (NO .instance needed)
@@ -30,11 +31,31 @@ class NotificationService {
     );
 
     // ✅ Initialize SINGLE plugin instance
-    await notificationsPlugin.initialize(initializationSettings);
+    // The stall alert (background isolate) carries the railroad's emergency
+    // number as a tel: payload; tapping it opens the dialer.
+    await notificationsPlugin.initialize(initializationSettings,
+        onDidReceiveNotificationResponse: (r) => _dial(r.payload));
+    try {
+      final launch =
+          await notificationsPlugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp ?? false) {
+        _dial(launch!.notificationResponse?.payload);
+      }
+    } catch (e) {
+      print('launch details failed: $e');
+    }
 
     // ✅ Create channels ONCE
     await _createNotificationChannels();
     print('✅ NotificationService initialized');
+  }
+
+  void _dial(String? payload) {
+    if (payload == null || !payload.startsWith('tel:')) return;
+    launchUrl(Uri.parse(payload)).catchError((e) {
+      print('dial failed: $e');
+      return false;
+    });
   }
 
   Future<void> _createNotificationChannels() async {

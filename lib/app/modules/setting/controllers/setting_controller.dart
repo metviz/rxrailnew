@@ -4,8 +4,11 @@ import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import '../../../notification_service.dart';
 
 import '../../../services/crash_hotspots.dart';
+import '../../../services/crossing_safety.dart';
 import '../../../services/park_reminder.dart';
 import '../../../services/test_logger.dart';
 import '../../crossing/controllers/crossing_controller.dart';
@@ -18,6 +21,7 @@ class SettingController extends GetxController {
   final RxDouble warningDistance = 200.0.obs; // in meters
   final RxBool isCrashHotspotsEnabled = false.obs;
   final RxBool isParkReminderEnabled = false.obs;
+  final RxBool isStallAlertEnabled = true.obs;
   /// Name of the car picked for the park reminder; empty = auto-detect.
   final RxString carBluetoothName = ''.obs;
   /// Hotspots to draw on the map; empty while the toggle is off.
@@ -60,6 +64,7 @@ class SettingController extends GetxController {
     isParkReminderEnabled.value =
         prefs.getBool(kParkReminderEnabledKey) ?? false;
     carBluetoothName.value = prefs.getString(kCarNameKey) ?? '';
+    isStallAlertEnabled.value = prefs.getBool(kStallAlertEnabledKey) ?? true;
     await _syncCrashHotspots();
     isWarningSoundEnabled.value = prefs.getBool('isWarningSoundEnabled') ?? true;
     isVibrationEnabled.value = prefs.getBool('isVibrationEnabled') ?? true;
@@ -72,6 +77,7 @@ class SettingController extends GetxController {
     await prefs.setDouble('warningDistance', warningDistance.value);
     await prefs.setBool(kCrashHotspotsEnabledKey, isCrashHotspotsEnabled.value);
     await prefs.setBool(kParkReminderEnabledKey, isParkReminderEnabled.value);
+    await prefs.setBool(kStallAlertEnabledKey, isStallAlertEnabled.value);
     await prefs.setBool('isWarningSoundEnabled', isWarningSoundEnabled.value);
     await prefs.setBool('isVibrationEnabled', isVibrationEnabled.value);
     await prefs.setString('distanceUnit', distanceUnit.value);
@@ -174,6 +180,31 @@ class SettingController extends GetxController {
     _syncCrashHotspots();
     _savePreferences();
   }
+
+  void toggleStallAlert(bool value) {
+    isStallAlertEnabled.value = value;
+    _savePreferences();
+  }
+
+  /// Posts a sample stall alert so the alarm and tap-to-dial can be tried
+  /// without stopping on a crossing. 555-0100 is a fictional number; the
+  /// dialer opens with it filled in and nothing is called.
+  Future<void> sendTestStallAlert() => NotificationService()
+      .notificationsPlugin
+      .show(
+        kStallNotificationId,
+        kStallTitle,
+        'TEST. ${stallBody('TEST', '8005550100')}',
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'railwaycrossingalerts',
+            'Railway Crossing Alerts',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+        ),
+        payload: stallDialUri('8005550100'),
+      );
 
   void toggleParkReminder(bool value) {
     isParkReminderEnabled.value = value;

@@ -13,6 +13,7 @@ import 'dart:developer' as dev;
 import 'package:RXrail/app/services/crash_hotspots.dart';
 import 'package:RXrail/app/services/park_reminder.dart';
 import 'package:RXrail/app/services/crossing_cache_service.dart';
+import 'package:RXrail/app/services/crossing_safety.dart';
 import 'package:RXrail/app/services/background_watchdog_service.dart';
 import 'package:RXrail/app/services/geofence_safety_net_service.dart';
 import 'package:RXrail/app/services/test_logger.dart';
@@ -296,16 +297,15 @@ typedef InRangeCrossing = ({CrossingPoint c, double distance, bool ahead});
 }
 
 /// Fire a high-priority crossing alert from within the background isolate.
-Future<int> _showCrossingAlert(
+/// [payload] reaches the UI isolate when the notification is tapped
+/// (NotificationService dials a tel: payload).
+Future<void> _showCrossingAlert(
   FlutterLocalNotificationsPlugin plugin,
-  String crossingId,
-  String street,
-  double distanceMeters,
-) async {
-  final distanceText = distanceMeters < 1000
-      ? '${distanceMeters.round()}m away'
-      : '${(distanceMeters / 1000).toStringAsFixed(1)}km away';
-
+  int notifId,
+  String title,
+  String body, {
+  String? payload,
+}) async {
   final prefs = await SharedPreferences.getInstance();
   final soundEnabled = prefs.getBool('isWarningSoundEnabled') ?? true;
   final vibrationEnabled = prefs.getBool('isVibrationEnabled') ?? true;
@@ -352,16 +352,17 @@ Future<int> _showCrossingAlert(
     playSound: soundEnabled,
     autoCancel: true,
     icon: '@mipmap/ic_launcher',
+    // Expandable: the advice / stall instructions run past one line.
+    styleInformation: BigTextStyleInformation(body),
   );
 
-  final notifId = crossingId.hashCode.abs();
   await plugin.show(
     notifId,
-    '⚠️ Railway Crossing Ahead',
-    '$street — $distanceText',
+    title,
+    body,
     NotificationDetails(android: androidDetails),
+    payload: payload,
   );
-  return notifId;
 }
 
 /// Advisory notice for a crash-prone place. Its own default-importance
@@ -584,12 +585,67 @@ class LocationTaskHandler extends TaskHandler {
     }
   }
 
-  Future<void> _speakAlert(String street, double distance, String source) async {
+  Future<void> _speakAlert(
+      String street, double distance, String advice, String source) async {
     final where = street.trim().isEmpty || street == 'Railway Crossing'
         ? ''
         : ' at ${street.toLowerCase()}';
     await _speak(
-        'Railway crossing ahead$where, ${distance.round()} meters', source);
+        'Railway crossing ahead$where, ${distance.round()} meters. $advice',
+        source);
+  }
+
+  StallState _stallState = kStallIdle;
+
+  /// Stalled-on-tracks alert for the nearest crossing. Never throws into
+  /// the crossing check.
+  Future<void> _checkStall(Map<String, dynamic> crossing, double distance,
+      Position position, String source) async {
+    try {
+      final id = crossing['crossingid'] as String;
+      final r = stallTick(
+          _stallState, id, distance, position.accuracy, DateTime.now(),
+          lastDriving: _parkState.lastDriving);
+      _stallState = r.state;
+      if (!r.fire) return;
+      // Written by the UI isolate; see _checkHotspots.
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      if (!(prefs.getBool(kStallAlertEnabledKey) ?? true)) return;
+      // The timer replays the last fix while no new one arrives, which is
+      // the same whether the car is stationary or GPS dropped out mid-
+      // crossing. Confirm with a fresh fix; on failure the dwell restarts.
+      final fresh = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.best,
+              timeLimit: Duration(seconds: 5)));
+      final lat = double.parse(crossing['latitude'] as String);
+      final lng = double.parse(crossing['longitude'] as String);
+      final d = _haversineDistanceMeters(
+          fresh.latitude, fresh.longitude, lat, lng);
+      if (d > kStallRadius || fresh.accuracy > kStallMaxAccuracy) {
+        _stallState = kStallIdle;
+        await TestLogger.log(
+            '[$source] stall not confirmed: $id fresh=${d.round()}m '
+            'acc=${fresh.accuracy.round()}m',
+            tag: 'BG');
+        return;
+      }
+      final ens = crossing['ens'] as String?;
+      await TestLogger.log(
+          '[$source] 🚨 STALL — $id ${d.toStringAsFixed(1)}m '
+          'acc=${fresh.accuracy.round()}m ens=${ens ?? 'none'}',
+          tag: 'BG');
+      if (_notifInitialized) {
+        await _showCrossingAlert(_notifPlugin, kStallNotificationId,
+            kStallTitle, stallBody(id, ens),
+            payload: stallDialUri(ens));
+      }
+      await _speak(kStallSpeech, source);
+    } catch (e) {
+      _stallState = kStallIdle;
+      await TestLogger.log('[$source] ⚠️ stall check failed: $e', tag: 'BG');
+    }
   }
 
   Future<void> _speak(String text, String source) async {
@@ -728,8 +784,9 @@ class LocationTaskHandler extends TaskHandler {
       double nearestDist = double.infinity;
       String nearestId = '';
       String nearestStreet = '';
+      Map<String, dynamic>? nearest;
       final List<InRangeCrossing> inRange = [];
-      final Map<String, String> streets = {};
+      final Map<String, Map<String, dynamic>> rows = {};
       int gated = 0;
 
       for (final crossing in crossings) {
@@ -749,6 +806,7 @@ class LocationTaskHandler extends TaskHandler {
           nearestDist = distance;
           nearestId = id;
           nearestStreet = street;
+          nearest = crossing;
         }
 
         // Hysteresis: keep the notification alive until the user is past
@@ -764,7 +822,7 @@ class LocationTaskHandler extends TaskHandler {
           final ahead = isCrossingAhead(position, lat, lng);
           if (!ahead) gated++;
           inRange.add((c: (key: key, lat: lat, lng: lng), distance: distance, ahead: ahead));
-          streets[key] = street;
+          rows[key] = crossing;
         }
       }
 
@@ -776,18 +834,26 @@ class LocationTaskHandler extends TaskHandler {
       }
       final best = pick.alert;
       if (best != null) {
-        final bestStreet = streets[best.c.key]!;
+        final row = rows[best.c.key]!;
+        final bestStreet = row['street'] as String? ?? 'Railway Crossing';
+        final advice = crossingAdvice(row);
         await TestLogger.log(
           '[$source] 🔔 ALERT — $bestStreet ${best.distance.round()}m '
           '(acc=${position.accuracy.round()}m spd=${position.speed.toStringAsFixed(1)}m/s '
-          'hdg=${position.heading.round()} consumed=${pick.consumed.length})',
+          'hdg=${position.heading.round()} consumed=${pick.consumed.length} '
+          'advice="$advice")',
           tag: 'BG',
         );
         if (_notifInitialized) {
-          final notifId = await _showCrossingAlert(
-              _notifPlugin, best.c.key, bestStreet, best.distance);
+          final notifId = best.c.key.hashCode.abs();
+          final distanceText = best.distance < 1000
+              ? '${best.distance.round()}m away'
+              : '${(best.distance / 1000).toStringAsFixed(1)}km away';
+          await _showCrossingAlert(_notifPlugin, notifId,
+              '⚠️ Railway Crossing Ahead',
+              '$bestStreet — $distanceText. $advice'.trim());
           _activeNotifIds[best.c.key] = notifId;
-          await _speakAlert(bestStreet, best.distance, source);
+          await _speakAlert(bestStreet, best.distance, advice, source);
         } else {
           await TestLogger.log(
             '[$source] ⚠️ alert SUPPRESSED: _notifInitialized=false',
@@ -800,6 +866,10 @@ class LocationTaskHandler extends TaskHandler {
           'with an alert already given',
           tag: 'BG',
         );
+      }
+
+      if (nearest != null) {
+        await _checkStall(nearest, nearestDist, position, source);
       }
 
       // 5. Hysteresis — cancel notifications when user departs
@@ -886,15 +956,8 @@ class LocationTaskHandler extends TaskHandler {
               .timeout(const Duration(seconds: 45));
           final data = jsonDecode(body) as List<dynamic>;
           for (final e in data) {
-            if (e['latitude'] == null || e['longitude'] == null) continue;
-            final id = (e['crossingid'] as String? ?? '').trim();
-            if (id.isEmpty) continue;
-            crossings.add({
-              'crossingid': id,
-              'latitude': e['latitude'].toString(),
-              'longitude': e['longitude'].toString(),
-              'street': e['street'] ?? 'Railway Crossing',
-            });
+            final row = crossingRow(e);
+            if (row != null) crossings.add(row);
           }
           if (data.length < kFraPageSize) break;
         }

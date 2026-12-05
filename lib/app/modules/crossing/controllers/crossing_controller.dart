@@ -3156,18 +3156,8 @@ class CrossingController extends GetxController with WidgetsBindingObserver {
                     pos.longitude) <
                 5.0;
         if (aroundUser) {
-          unawaited(CrossingCacheService.saveCrossings([
-            for (final e in data)
-              if (e['latitude'] != null &&
-                  e['longitude'] != null &&
-                  (e['crossingid'] as String? ?? '').trim().isNotEmpty)
-                {
-                  'crossingid': (e['crossingid'] as String).trim(),
-                  'latitude': e['latitude'].toString(),
-                  'longitude': e['longitude'].toString(),
-                  'street': e['street'] ?? 'Railway Crossing',
-                },
-          ]));
+          unawaited(CrossingCacheService.saveCrossings(
+              data.map(crossingRow).nonNulls.toList()));
           // Mirror the isolate's own fetch centre so its 15 km drift
           // check measures from where this cache was built.
           final prefs = await SharedPreferences.getInstance();

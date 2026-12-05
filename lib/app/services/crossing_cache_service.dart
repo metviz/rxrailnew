@@ -45,7 +45,15 @@ Uri fraCrossingsInBox(
   return Uri.parse(
     'https://data.transportation.gov/resource/vhwz-raag.json'
     '?\$select=crossingid,latitude,longitude,'
-    'max(street) AS street,max(revisiondate) AS revisiondate'
+    'max(street) AS street,max(revisiondate) AS revisiondate,'
+    // Safety fields for crossingAdvice / the stall alert. max() over the
+    // inventory revisions: any revision with gates, lights or a horn ban
+    // wins, so a stale zero never claims "no gates".
+    'max(emergencytelephonenumber) AS ens,'
+    'max(countroadwaygatearms) AS gates,'
+    'max(countflashinglightpair) AS fl,'
+    'max(countmastmountedflashinglight) AS mfl,'
+    'max(whistlebancode) AS wb'
     "&\$where=crossingposition='At Grade'"
     '$filters'
     ' AND latitude::number>${minLat.toStringAsFixed(6)}'
@@ -56,6 +64,26 @@ Uri fraCrossingsInBox(
     '&\$order=crossingid,latitude,longitude'
     '&\$limit=$kFraPageSize&\$offset=${page * kFraPageSize}',
   );
+}
+
+/// Optional per-crossing safety fields, as aliased in [fraCrossingsInBox].
+const List<String> kCrossingSafetyFields = ['ens', 'gates', 'fl', 'mfl', 'wb'];
+
+/// One FRA row as cached for the background isolate, or null when it has
+/// no id or location. Safety fields FRA left empty are omitted.
+Map<String, dynamic>? crossingRow(dynamic e) {
+  final id = (e['crossingid'] as String? ?? '').trim();
+  if (id.isEmpty || e['latitude'] == null || e['longitude'] == null) {
+    return null;
+  }
+  return {
+    'crossingid': id,
+    'latitude': e['latitude'].toString(),
+    'longitude': e['longitude'].toString(),
+    'street': e['street'] ?? 'Railway Crossing',
+    for (final k in kCrossingSafetyFields)
+      if (e[k] != null) k: e[k].toString(),
+  };
 }
 
 /// Serializes nearby crossings to SharedPreferences so the background
@@ -134,8 +162,9 @@ class OfflineCrossings {
       double minLng, double maxLng) async {
     // FRA writes one point several ways (35.741371 vs 35.7413710, or a
     // last digit off): NC has 40.5k rows. Rounding to 5 decimals
-    // (~1 m) leaves 32k; stored as [id, lat, lng, street], 4 MB -> 1.5 MB.
-    final rows = <String, List<Object>>{};
+    // (~1 m) leaves 32k; stored as [id, lat, lng, street, ...safety
+    // fields], 4 MB -> 1.5 MB before the safety fields were added.
+    final rows = <String, List<Object?>>{};
     // 200 pages = 200k rows; TX, the largest state, is ~60k.
     for (var page = 0; page < 200; page++) {
       final res = await http
@@ -153,7 +182,8 @@ class OfflineCrossings {
         final lat = double.parse(la.toStringAsFixed(5));
         final lng = double.parse(lo.toStringAsFixed(5));
         rows.putIfAbsent('$id@$lat,$lng', () =>
-            [id, lat, lng, (e['street'] as String?) ?? 'Railway Crossing']);
+            [id, lat, lng, (e['street'] as String?) ?? 'Railway Crossing',
+             for (final k in kCrossingSafetyFields) e[k]?.toString()]);
       }
       if (data.length < kFraPageSize) break;
     }
@@ -176,10 +206,16 @@ class OfflineCrossings {
           f.path.contains('/crossings_') && f.path.endsWith('.json'));
       for (final f in files) {
         for (final e in jsonDecode(await f.readAsString()) as List<dynamic>) {
-          // Compact [id, lat, lng, street]; files saved before that hold maps.
+          // Compact [id, lat, lng, street, ...kCrossingSafetyFields]; older
+          // files stop at street or hold maps.
           final m = e is List
-              ? {'crossingid': e[0], 'latitude': '${e[1]}',
-                 'longitude': '${e[2]}', 'street': e[3]}
+              ? <String, dynamic>{
+                  'crossingid': e[0], 'latitude': '${e[1]}',
+                  'longitude': '${e[2]}', 'street': e[3],
+                  for (var i = 0; i < kCrossingSafetyFields.length; i++)
+                    if (e.length > 4 + i && e[4 + i] != null)
+                      kCrossingSafetyFields[i]: e[4 + i],
+                }
               : e as Map<String, dynamic>;
           final la = double.tryParse(m['latitude'] as String? ?? '') ?? 0;
           final lo = double.tryParse(m['longitude'] as String? ?? '') ?? 0;

@@ -59,6 +59,21 @@ class SettingView extends GetView<SettingController> {
                     ),
                     SizedBox(height: 20.h),
                     _buildToggleItem(
+                      title: 'Stopped on tracks alert',
+                      subtitle:
+                          'Alarm with the railroad emergency number if you stop on a crossing',
+                      value: controller.isStallAlertEnabled,
+                      onChanged: controller.toggleStallAlert,
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: controller.sendTestStallAlert,
+                        child: const Text('Send test alert'),
+                      ),
+                    ),
+                    SizedBox(height: 20.h),
+                    _buildToggleItem(
                       title: 'Park reminder',
                       subtitle:
                           'When you park, remind you to check for kids, pets and belongings',

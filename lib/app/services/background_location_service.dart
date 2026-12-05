@@ -522,24 +522,31 @@ class LocationTaskHandler extends TaskHandler {
   Future<void> _checkParked(Position position, String source) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      DateTime? carDisconnect;
+      DateTime? carConnect, carDisconnect;
       // Only mid-trip: the reload is disk IO on every 5 s tick.
       if (_parkState.lastDriving != null && !_parkState.fired) {
         await prefs.reload();
-        final ms = prefs.getInt(kCarDisconnectKey);
-        if (ms != null) {
-          carDisconnect = DateTime.fromMillisecondsSinceEpoch(ms);
+        DateTime? at(String key) {
+          final ms = prefs.getInt(key);
+          return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
         }
+
+        carConnect = at(kCarConnectKey);
+        carDisconnect = at(kCarDisconnectKey);
       }
-      final r = parkTick(
-          _parkState, position.speed, position.timestamp, DateTime.now(),
-          carDisconnect: carDisconnect);
+      final now = DateTime.now();
+      final r = parkTick(_parkState, position.speed, position.timestamp, now,
+          carConnect: carConnect, carDisconnect: carDisconnect);
       _parkState = r.state;
       if (!r.fire) return;
       // Written by the UI isolate; see _checkHotspots.
       await prefs.reload();
       if (!(prefs.getBool(kParkReminderEnabledKey) ?? false)) return;
-      await TestLogger.log('[$source] 🅿️ PARKED — reminder', tag: 'BG');
+      await TestLogger.log(
+        '[$source] 🅿️ PARKED — reminder via=${r.via} '
+        'stopped=${now.difference(r.state.lastDriving!).inSeconds}s',
+        tag: 'BG',
+      );
       if (_notifInitialized) await _showParkReminder(_notifPlugin);
       await _speak('Parked. $kParkReminderBody', source);
     } catch (e) {

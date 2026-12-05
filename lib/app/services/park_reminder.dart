@@ -27,8 +27,15 @@ const ParkState kParkIdle = (lastDriving: null, fired: false);
 /// lands first.
 const Duration kParkBluetoothDelay = Duration(seconds: 10);
 
-/// Epoch ms of the last car-Bluetooth disconnect, written by
+/// While the car's Bluetooth is still connected a stop is a red light, not
+/// parking, so the timer waits for the disconnect, up to this long.
+// ponytail: the cap covers a missed disconnect broadcast (Bluetooth switched
+// off mid-trip). Query the live connection state if it ever misfires.
+const Duration kParkConnectedCap = Duration(minutes: 5);
+
+/// Epoch ms of the last car-Bluetooth connect and disconnect, written by
 /// CarBluetoothReceiver.kt.
+const String kCarConnectKey = 'carBtConnectedMs';
 const String kCarDisconnectKey = 'carBtDisconnectedMs';
 
 /// The car picked in Settings (MAC address, display name); unset means
@@ -36,25 +43,36 @@ const String kCarDisconnectKey = 'carBtDisconnectedMs';
 const String kCarAddressKey = 'carBtAddress';
 const String kCarNameKey = 'carBtName';
 
-/// One tick of park detection; fires once per trip. [speed] and [fixTime]
-/// describe the latest fix, which may be old: fixes stop arriving once the
-/// car stops, so the timer keeps replaying the last one. [carDisconnect]
-/// is the last car-Bluetooth disconnect, which fires sooner than the timer.
-({ParkState state, bool fire}) parkTick(
+/// One tick of park detection; fires once per trip, with [via] naming the
+/// trigger. [speed] and [fixTime] describe the latest fix, which may be old:
+/// fixes stop arriving once the car stops, so the timer keeps replaying the
+/// last one. [carConnect] and [carDisconnect] are the car's last Bluetooth
+/// events: a disconnect fires sooner than the timer, and a car that is still
+/// connected holds the timer back.
+({ParkState state, bool fire, String? via}) parkTick(
     ParkState state, double speed, DateTime fixTime, DateTime now,
-    {DateTime? carDisconnect}) {
+    {DateTime? carConnect, DateTime? carDisconnect}) {
   final last = state.lastDriving;
   if (speed >= kParkDrivingSpeed && (last == null || fixTime.isAfter(last))) {
     state = (lastDriving: fixTime, fired: false);
   }
   final driving = state.lastDriving;
-  if (state.fired || driving == null) return (state: state, fire: false);
-  final stopped = now.difference(driving);
-  final viaBluetooth = carDisconnect != null &&
-      carDisconnect.isAfter(driving) &&
-      stopped >= kParkBluetoothDelay;
-  if (!viaBluetooth && stopped < kParkDelay) {
-    return (state: state, fire: false);
+  if (state.fired || driving == null) {
+    return (state: state, fire: false, via: null);
   }
-  return (state: (lastDriving: driving, fired: true), fire: true);
+  final stopped = now.difference(driving);
+  final connected = carConnect != null &&
+      (carDisconnect == null || carConnect.isAfter(carDisconnect));
+  String? via;
+  if (connected) {
+    if (stopped >= kParkConnectedCap) via = 'timer-connected';
+  } else if (carDisconnect != null &&
+      carDisconnect.isAfter(driving) &&
+      stopped >= kParkBluetoothDelay) {
+    via = 'bluetooth';
+  } else if (stopped >= kParkDelay) {
+    via = 'timer';
+  }
+  if (via == null) return (state: state, fire: false, via: null);
+  return (state: (lastDriving: driving, fired: true), fire: true, via: via);
 }

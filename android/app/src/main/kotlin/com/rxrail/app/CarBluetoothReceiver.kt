@@ -7,7 +7,7 @@ import android.content.Context
 import android.content.Intent
 
 /**
- * Timestamps a car-Bluetooth disconnect for the Dart park reminder
+ * Timestamps car-Bluetooth connects and disconnects for the Dart park reminder
  * (park_reminder.dart), which reads it on its next tick and decides whether
  * a trip just ended. Needs BLUETOOTH_CONNECT on Android 12+; without it the
  * broadcast never arrives and the reminder falls back to its GPS timer.
@@ -25,7 +25,11 @@ internal fun isCarDevice(picked: String?, address: String, deviceClass: Int?): B
 
 class CarBluetoothReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != BluetoothDevice.ACTION_ACL_DISCONNECTED) return
+        val key = when (intent.action) {
+            BluetoothDevice.ACTION_ACL_CONNECTED -> "flutter.carBtConnectedMs"
+            BluetoothDevice.ACTION_ACL_DISCONNECTED -> "flutter.carBtDisconnectedMs"
+            else -> return
+        }
         val device: BluetoothDevice =
             intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE) ?: return
         // The shared_preferences plugin's file and key prefix.
@@ -39,7 +43,7 @@ class CarBluetoothReceiver : BroadcastReceiver() {
         val picked = prefs.getString("flutter.carBtAddress", null)
         if (!isCarDevice(picked, device.address, deviceClass)) return
         prefs.edit()
-            .putLong("flutter.carBtDisconnectedMs", System.currentTimeMillis())
+            .putLong(key, System.currentTimeMillis())
             .apply()
     }
 }

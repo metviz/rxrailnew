@@ -19,6 +19,7 @@ void main() {
     expect(r.fire, isFalse);
     r = parkTick(r.state, 15, t0, at(90));
     expect(r.fire, isTrue);
+    expect(r.via, 'timer');
     r = parkTick(r.state, 15, t0, at(95));
     expect(r.fire, isFalse, reason: 'stale driving fix must not re-arm');
   });
@@ -38,6 +39,7 @@ void main() {
     expect(r.fire, isFalse);
     r = parkTick(r.state, 15, t0, at(10), carDisconnect: at(8));
     expect(r.fire, isTrue);
+    expect(r.via, 'bluetooth');
     r = parkTick(r.state, 15, t0, at(90), carDisconnect: at(8));
     expect(r.fire, isFalse, reason: 'timer must not fire a second reminder');
   });
@@ -48,6 +50,24 @@ void main() {
     // Glitch at 40 s, still driving at 45 s.
     r = parkTick(r.state, 15, at(45), at(60), carDisconnect: at(40));
     expect(r.fire, isFalse);
+  });
+
+  test('a connected car holds the timer until it disconnects', () {
+    // Connected before the trip; an older disconnect from the last trip.
+    final c = at(-600), d = at(-3000);
+    var r = parkTick(kParkIdle, 15, t0, at(120),
+        carConnect: c, carDisconnect: d);
+    expect(r.fire, isFalse, reason: 'long red light, car still connected');
+    r = parkTick(r.state, 15, t0, at(130), carConnect: c, carDisconnect: at(128));
+    expect(r.fire, isTrue);
+    expect(r.via, 'bluetooth');
+  });
+
+  test('a car that never disconnects still fires at the cap', () {
+    var r = parkTick(kParkIdle, 15, t0, at(299), carConnect: at(-600));
+    expect(r.fire, isFalse);
+    r = parkTick(r.state, 15, t0, at(300), carConnect: at(-600));
+    expect(r.via, 'timer-connected');
   });
 
   test('re-arms on the next drive', () {

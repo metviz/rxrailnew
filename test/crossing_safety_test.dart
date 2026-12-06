@@ -39,6 +39,13 @@ void main() {
     expect(run(List.filled(10, 3.0), accuracy: 12), isEmpty);
   });
 
+  test('accuracy gate: a 7 m fix counts, an 8 m fix does not', () {
+    expect(kStallMaxAccuracy, 7.0);
+    final stall = List.filled(hold ~/ 5 + 1, 3.0);
+    expect(run(stall, accuracy: 7).length, 1);
+    expect(run(stall, accuracy: 8), isEmpty);
+  });
+
   test('a pedestrian (no recent driving) never fires', () {
     expect(run(List.filled(10, 3.0), drove: false), isEmpty);
   });

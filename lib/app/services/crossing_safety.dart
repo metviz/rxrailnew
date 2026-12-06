@@ -15,8 +15,9 @@ const double kStallRadius = 4.0;
 
 /// Fixes worse than this cannot tell "on the tracks" from "at the stop line".
 /// Not lower: the S26 reports 6 m even when parked, and a gate no fix can
-/// pass turns the alert off.
-const double kStallMaxAccuracy = 6.0;
+/// pass turns the alert off. 2026-12-05 drives: 84% of fixes were <= 7 m,
+/// nearly all the rest 10 m.
+const double kStallMaxAccuracy = 7.0;
 
 /// Continuous time inside [kStallRadius] before alerting. A car crossing at
 /// walking pace clears 20 m in under 15 s.

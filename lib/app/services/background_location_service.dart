@@ -607,6 +607,14 @@ class LocationTaskHandler extends TaskHandler {
           _stallState, id, distance, position.accuracy, DateTime.now(),
           lastDriving: _parkState.lastDriving);
       _stallState = r.state;
+      if (distance <= kStallRadius && position.accuracy > kStallMaxAccuracy) {
+        // For tuning the gate: how often it hides a fix on the tracks.
+        await TestLogger.log(
+            '[$source] stall: fix rejected for accuracy — $id '
+            '${distance.toStringAsFixed(1)}m acc=${position.accuracy.round()}m '
+            '> ${kStallMaxAccuracy.round()}m',
+            tag: 'BG');
+      }
       if (!r.fire) return;
       // Written by the UI isolate; see _checkHotspots.
       final prefs = await SharedPreferences.getInstance();
@@ -785,6 +793,8 @@ class LocationTaskHandler extends TaskHandler {
       String nearestId = '';
       String nearestStreet = '';
       Map<String, dynamic>? nearest;
+      // Rows carrying the FRA safety fields; 0 means the cache predates them.
+      int withSafety = 0;
       final List<InRangeCrossing> inRange = [];
       final Map<String, Map<String, dynamic>> rows = {};
       int gated = 0;
@@ -797,6 +807,7 @@ class LocationTaskHandler extends TaskHandler {
             double.tryParse(crossing['longitude'] as String? ?? '') ?? 0;
         final street = crossing['street'] as String? ?? 'Railway Crossing';
         if (lat == 0 || lng == 0) continue;
+        if (crossing.containsKey('gates')) withSafety++;
 
         final distance = _haversineDistanceMeters(
           position.latitude, position.longitude, lat, lng,
@@ -894,6 +905,7 @@ class LocationTaskHandler extends TaskHandler {
           : 'nearest=∞';
       await TestLogger.log(
         '[$source] checked ${crossings.length} crossings '
+        'safety=$withSafety '
         'threshold=${threshold.round()}m '
         '$nearestText '
         'pos=${position.latitude.toStringAsFixed(5)},${position.longitude.toStringAsFixed(5)} '

@@ -6,9 +6,17 @@ const String kParkReminderEnabledKey = 'isParkReminderEnabled';
 /// At or above this (~18 km/h) the user is driving.
 const double kParkDrivingSpeed = 5.0;
 
-/// Time without a driving-speed fix before the car counts as parked, when
-/// no car Bluetooth says otherwise. 90 s fired at a 119 s stop at a light
-/// (field log 2026-12-05); tune from further logs.
+/// Mid-trip, a fix at or above this still counts as the car moving, so a
+/// crawl (queue, car park, drive-through) does not run the park timer down.
+/// Field log 2026-12-06: two reminders fired after 150 s at 1.5-4.2 m/s,
+/// seconds before the car drove off.
+// ponytail: not lower. Walking away from the car is ~1.4 m/s and must not
+// hold the reminder back; a crawl that never tops this still fires.
+const double kParkCrawlSpeed = 2.5;
+
+/// Time without a moving fix before the car counts as parked, when no car
+/// Bluetooth says otherwise. 90 s fired at a 119 s stop at a light (field
+/// log 2026-12-05); tune from further logs.
 // ponytail: speed + timer only, so a longer jam or a GPS dropout also fires.
 // Activity recognition is the upgrade path for cars without Bluetooth.
 const Duration kParkDelay = Duration(seconds: 150);
@@ -21,7 +29,8 @@ const int kParkReminderNotificationId = 7275;
 const String kParkReminderTitle = 'Parked? Look before you lock';
 const String kParkReminderBody = 'Check for kids, pets and belongings.';
 
-/// Park-detection state: the last driving-speed fix (null = no drive yet)
+/// Park-detection state: the last fix with the car moving (null = no drive
+/// yet; see [kParkCrawlSpeed])
 /// and when its reminder fired (null = not yet).
 typedef ParkState = ({DateTime? lastDriving, DateTime? firedAt});
 
@@ -59,7 +68,9 @@ const String kCarNameKey = 'carBtName';
     {DateTime? carConnect, DateTime? carDisconnect}) {
   final last = state.lastDriving;
   final firedAt = state.firedAt;
-  if (speed >= kParkDrivingSpeed &&
+  // A trip starts at driving speed; once under way a crawl keeps it going.
+  final midTrip = last != null && firedAt == null;
+  if (speed >= (midTrip ? kParkCrawlSpeed : kParkDrivingSpeed) &&
       (last == null || fixTime.isAfter(last)) &&
       (firedAt == null || fixTime.difference(firedAt) >= kReparkWindow)) {
     state = (lastDriving: fixTime, firedAt: null);

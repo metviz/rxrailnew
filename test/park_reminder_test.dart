@@ -93,4 +93,46 @@ void main() {
     r = parkTick(r.state, 15, at(delay + 60), at(delay + 60 + delay));
     expect(r.fire, isTrue);
   });
+
+  /// Replays (seconds, m/s) fixes after a driving fix at t0, ticking every
+  /// 5 s the way the timer does. Returns whether any tick fired.
+  bool replay(List<(int, double)> fixes, {required int until}) {
+    var r = parkTick(kParkIdle, 15, t0, t0);
+    var fired = false;
+    var i = 0;
+    var fix = (0, 15.0);
+    for (var s = 5; s <= until; s += 5) {
+      while (i < fixes.length && fixes[i].$1 <= s) {
+        fix = fixes[i++];
+      }
+      r = parkTick(r.state, fix.$2, at(fix.$1), at(s));
+      fired = fired || r.fire;
+    }
+    return fired;
+  }
+
+  test('crawling in a queue is not parked', () {
+    // Field log 2026-12-06 12:23-12:25: 150 s at 1.5-4.2 m/s fired a
+    // reminder 15 s before the car drove off.
+    expect(
+        replay([
+          (10, 2.2), (20, 4.0), (35, 2.1), (46, 3.0), (57, 1.6), (70, 2.1),
+          (85, 2.7), (95, 1.8), (115, 1.8), (131, 1.5), (142, 4.2), (155, 2.1),
+          (165, 6.8),
+        ], until: 170),
+        isFalse);
+  });
+
+  test('walking away from the parked car still reminds', () {
+    expect(
+        replay([for (var s = 10; s <= delay; s += 10) (s, 1.4)],
+            until: delay),
+        isTrue);
+  });
+
+  test('a crawl does not start a trip', () {
+    var r = parkTick(kParkIdle, 3, t0, t0);
+    r = parkTick(r.state, 3, t0, at(delay));
+    expect(r.fire, isFalse);
+  });
 }

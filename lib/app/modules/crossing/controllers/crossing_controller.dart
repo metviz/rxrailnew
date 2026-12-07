@@ -1473,8 +1473,11 @@ class CrossingController extends GetxController with WidgetsBindingObserver {
   }
 
   // ✅ Stop foreground service
+  // The download borrows the one foreground service the crossing tracker
+  // runs in, so stopping it also stops crossing alerts. Hand it back.
   Future<void> _stopDownloadForegroundService() async {
     await fg.FlutterForegroundTask.stopService();
+    await startBackgroundService();
   }
 
   // 50 US states + DC — kept in sync with getCurrentStateCode()'s

@@ -111,6 +111,8 @@ class BackgroundLocationService extends GetxService {
 
   Future<bool> startBackgroundTracking() async {
     try {
+      // The offline-map download re-inits the plugin with its own options.
+      _initForegroundTask();
       final permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {

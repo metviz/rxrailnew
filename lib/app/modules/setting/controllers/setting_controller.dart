@@ -211,12 +211,14 @@ class SettingController extends GetxController {
     _savePreferences();
     // Lets a car-Bluetooth disconnect trigger the reminder at once; if
     // denied it still fires from the GPS timer.
-    if (value) Permission.bluetoothConnect.request();
+    if (value && GetPlatform.isAndroid) Permission.bluetoothConnect.request();
   }
 
   /// Paired Bluetooth devices as (name, address); empty if the permission
   /// is denied or Bluetooth is off.
   Future<List<({String name, String address})>> pairedBluetoothDevices() async {
+    // iOS does not let apps list paired devices; the GPS timer covers it.
+    if (!GetPlatform.isAndroid) return [];
     try {
       await Permission.bluetoothConnect.request();
       final raw = await const MethodChannel('com.rxrail.app/oem_survival')

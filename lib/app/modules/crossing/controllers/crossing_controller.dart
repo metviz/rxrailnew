@@ -2154,6 +2154,8 @@ class CrossingController extends GetxController with WidgetsBindingObserver {
   }
 
   void _registerBackgroundTasks() {
+    // WorkManager is Android's scheduler; iOS relies on background location.
+    if (!GetPlatform.isAndroid) return;
     try {
       Workmanager().initialize(
         callbackDispatcher, // Use the global callback dispatcher

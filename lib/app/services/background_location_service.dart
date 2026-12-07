@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart'
     hide NotificationVisibility;
@@ -360,7 +361,16 @@ Future<void> _showCrossingAlert(
     notifId,
     title,
     body,
-    NotificationDetails(android: androidDetails),
+    NotificationDetails(
+      android: androidDetails,
+      // ponytail: follows the mute switch. Sounding through silent mode
+      // needs Apple's Critical Alerts entitlement (by application).
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentSound: soundEnabled,
+        interruptionLevel: InterruptionLevel.timeSensitive,
+      ),
+    ),
     payload: payload,
   );
 }
@@ -457,18 +467,48 @@ class LocationTaskHandler extends TaskHandler {
     final raw = prefs.getString(_kLastFraFetchKey);
     if (raw != null) _lastFraFetch = DateTime.tryParse(raw);
 
-    const locationSettings = LocationSettings(
-      accuracy: LocationAccuracy.best,
-      distanceFilter: _kDistanceFilterMeters,
-    );
+    // iOS has no foreground service: the app stays awake in the background
+    // only while this stream asks for background location updates.
+    final locationSettings = Platform.isIOS
+        ? AppleSettings(
+            accuracy: LocationAccuracy.best,
+            distanceFilter: _kDistanceFilterMeters,
+            activityType: ActivityType.automotiveNavigation,
+            pauseLocationUpdatesAutomatically: false,
+            allowBackgroundLocationUpdates: true,
+            showBackgroundLocationIndicator: true,
+          )
+        : const LocationSettings(
+            accuracy: LocationAccuracy.best,
+            distanceFilter: _kDistanceFilterMeters,
+          );
 
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-    await _notifPlugin
-        .initialize(const InitializationSettings(android: androidInit));
+    // iOS: initialize throws without Darwin settings. Permission is asked
+    // by the UI isolate (NotificationService), never from here.
+    await _notifPlugin.initialize(const InitializationSettings(
+      android: androidInit,
+      iOS: DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      ),
+    ));
     _notifInitialized = true;
     try {
       final tts = FlutterTts();
-      await tts.setAudioAttributesForNavigation();
+      if (Platform.isIOS) {
+        // Playback category speaks with the mute switch on and in the
+        // background (needs the "audio" background mode); ducks music.
+        await tts.setSharedInstance(true);
+        await tts.setIosAudioCategory(
+          IosTextToSpeechAudioCategory.playback,
+          [IosTextToSpeechAudioCategoryOptions.duckOthers],
+          IosTextToSpeechAudioMode.voicePrompt,
+        );
+      } else {
+        await tts.setAudioAttributesForNavigation();
+      }
       await tts.setSpeechRate(0.5);
       _tts = tts;
       await TestLogger.log('🔊 TTS ready (navigation stream)', tag: 'BG');

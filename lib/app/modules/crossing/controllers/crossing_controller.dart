@@ -34,6 +34,7 @@ import '../../../utils/app_color.dart';
 import '../../../utils/text_style.dart';
 import '../../setting/controllers/setting_controller.dart';
 import 'dart:developer' as log_print;
+import 'package:RXrail/app/services/background_watchdog_service.dart';
 import 'package:RXrail/app/services/test_logger.dart';
 
 // Add this TOP-LEVEL function outside any class (usually in main.dart or a separate file)
@@ -47,6 +48,8 @@ void callbackDispatcher() {
         return _handleLocationUpdate(inputData);
       case 'weeklyTilePatch':
         return _patchOfflineTiles();
+      case BackgroundWatchdogService.taskName:
+        return watchdogCheck();
       default:
         return Future.value(true);
     }

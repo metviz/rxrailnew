@@ -18,7 +18,7 @@ import 'package:RXrail/app/services/test_logger.dart';
 /// auto-restart receivers.
 class BackgroundWatchdogService {
   static const String _taskUnique = 'rxrail_fg_watchdog';
-  static const String _taskName = 'fgWatchdog';
+  static const String taskName = 'fgWatchdog';
   static const String _tag = 'WATCHDOG';
 
   /// SharedPreferences key written by BackgroundLocationService when the user
@@ -41,7 +41,7 @@ class BackgroundWatchdogService {
     try {
       await Workmanager().registerPeriodicTask(
         _taskUnique,
-        _taskName,
+        taskName,
         frequency: const Duration(minutes: 15),
         existingWorkPolicy: ExistingWorkPolicy.keep,
         constraints: Constraints(networkType: NetworkType.not_required),
@@ -83,28 +83,34 @@ class BackgroundWatchdogService {
 /// WorkManager background isolate entry point. MUST be top-level + annotated.
 @pragma('vm:entry-point')
 void watchdogDispatcher() {
-  Workmanager().executeTask((task, inputData) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final shouldRun =
-          prefs.getBool(BackgroundWatchdogService._isServiceRunningKey) ??
-              false;
-      if (!shouldRun) return true; // user turned tracking off — nothing to do.
+  Workmanager().executeTask((task, inputData) => watchdogCheck());
+}
 
-      if (await FlutterForegroundTask.isRunningService) {
-        return true; // alive — healthy.
-      }
+/// The watchdog task body. WorkManager keeps ONE dispatcher per app and the
+/// last Workmanager().initialize() wins, so crossing_controller's
+/// callbackDispatcher must route [BackgroundWatchdogService.taskName] here
+/// too; when it did not, the watchdog ran as a silent no-op.
+Future<bool> watchdogCheck() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final shouldRun =
+        prefs.getBool(BackgroundWatchdogService._isServiceRunningKey) ?? false;
+    if (!shouldRun) return true; // user turned tracking off — nothing to do.
 
-      // Frozen/killed while it should be running → resurrect it.
-      TestLogger.log('🐕 service down — restarting', tag: 'WATCHDOG');
-      await BackgroundWatchdogService.resurrectForegroundService(
-        notificationText: 'Monitoring for railway crossings',
-      );
-    } catch (e) {
-      TestLogger.log('🐕 watchdog restart failed: $e', tag: 'WATCHDOG');
+    if (await FlutterForegroundTask.isRunningService) {
+      return true; // alive — healthy.
     }
-    return true;
-  });
+
+    // Frozen/killed while it should be running → resurrect it.
+    TestLogger.log('🐕 service down — restarting', tag: 'WATCHDOG');
+    final up = await BackgroundWatchdogService.resurrectForegroundService(
+      notificationText: 'Monitoring for railway crossings',
+    );
+    TestLogger.log('🐕 restart ${up ? 'ok' : 'did not take'}', tag: 'WATCHDOG');
+  } catch (e) {
+    TestLogger.log('🐕 watchdog restart failed: $e', tag: 'WATCHDOG');
+  }
+  return true;
 }
 
 /// Mirrors BackgroundLocationService._initForegroundTask so the watchdog

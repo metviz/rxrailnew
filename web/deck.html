@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RXRail Interactive Overview</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        .line-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .line-clamp-3 {
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        'rx-yellow': '#e0ae00', // Darker Gold/Orange for accent/text
+                        'rx-black': '#000000', // Dark Slate for main text/backgrounds
+                        'rx-light-yellow': '#f4c200', // Very light cream/yellow for main background
+                    }
+                },
+            },
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="font-sans bg-rx-light-yellow text-rx-black">
+
+    <header class="bg-rx-black shadow-lg sticky top-0 z-50">
+        <nav class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-20">
+                <div class="flex-shrink-0 flex items-center">
+                    <img src="RX-01.svg" alt="RXRail Logo" class="h-[150px] w-[150px] text-rx-yellow -mt-4 -mb-4">
+                    <span class="font-bold text-2xl text-rx-yellow ml-1">RXRail</span>
+                    <span class="ml-3 text-lg font-semibold text-rx-yellow text-slate-200"></span>
+                </div>
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-baseline space-x-4">
+                        <a href="index.html" class="text-slate-200 hover:bg-slate-700 hover:text-rx-yellow px-3 py-2 rounded-md text-sm font-medium">Home</a>
+                        <a href="#problem" class="text-slate-200 hover:bg-slate-700 hover:text-rx-yellow px-3 py-2 rounded-md text-sm font-medium">The Problem</a>
+                        <a href="#solution" class="text-slate-200 hover:bg-slate-700 hover:text-rx-yellow px-3 py-2 rounded-md text-sm font-medium">Our Solution</a>
+                        <a href="#tech" class="text-slate-200 hover:bg-slate-700 hover:text-rx-yellow px-3 py-2 rounded-md text-sm font-medium">Technology</a>
+                        <a href="#news" class="text-slate-200 hover:bg-slate-700 hover:text-rx-yellow px-3 py-2 rounded-md text-sm font-medium">News & Safety</a>
+                        <a href="#disclaimer" class="text-slate-200 hover:bg-slate-700 hover:text-rx-yellow px-3 py-2 rounded-md text-sm font-medium">Disclaimer</a>
+                    </div>
+                </div>
+                <div class="md:hidden">
+                    <select id="mobile-nav" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-rx-yellow focus:ring-rx-yellow sm:text-sm bg-white text-rx-black">
+                        <option value="index.html">Home</option>
+                        <option value="#problem">The Problem</option>
+                        <option value="#solution">Our Solution</option>
+                        <option value="#tech">Technology</option>
+                        <option value="#news">News & Safety</option>
+                    </select>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="max-w-6xl mx-auto p-4 sm:p-6 lg:p-8">
+
+        <section id="problem" class="mb-16 scroll-mt-20 bg-white p-6 rounded-lg shadow-xl">
+            <h2 class="text-3xl font-bold text-rx-black mb-2">The Problem: A Preventable Tragedy</h2>
+            <p class="text-lg text-slate-600 mb-6">
+                This section breaks down the key factors contributing to railroad crossing accidents. The data highlights a consistent and tragic pattern, while the qualitative insights explore the human element behind the statistics.
+            </p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-slate-50 p-6 rounded-lg shadow-lg col-span-1 flex flex-col justify-center items-center text-center">
+                    <span class="text-6xl font-extrabold text-rx-yellow" id="fatality-counter">295</span>
+                    <span class="text-xl font-semibold text-rx-black mt-2">Fatalities Annually</span>
+                    <p class="text-sm text-slate-500 mt-1" id="fatality-average-note">(US average, 2021–2025)</p>
+                </div>
+
+                <div class="bg-slate-50 p-6 rounded-lg shadow-lg md:col-span-2">
+                    <h3 class="text-xl font-semibold mb-4 text-rx-black">U.S. Rail Crossing Fatalities</h3>
+                    <p class="text-xs text-slate-500 -mt-3 mb-3">Deaths in highway-rail grade crossing incidents, from <a class="underline" href="https://data.transportation.gov/d/icqf-xf4w" target="_blank" rel="noopener noreferrer">FRA Form 57 source data</a>. The current year is incomplete.</p>
+                    <div class="chart-container">
+                        <canvas id="fatalityChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
+                <div class="bg-slate-50 p-6 rounded-lg shadow-lg cursor-pointer transition-all hover:shadow-xl" onclick="toggleCard('card-distraction')">
+                    <h3 class="text-xl font-semibold text-rx-black mb-2">The Distraction Epidemic</h3>
+                    <p class="text-slate-600" id="card-distraction">Increased use of mobile devices and headphones means pedestrians, cyclists, and drivers are often unaware of their immediate surroundings. <span class="text-rx-yellow font-medium block mt-2">Click to read more...</span></p>
+                    <p class="text-slate-600 hidden" id="card-distraction-more">Increased use of mobile devices and headphones means pedestrians, cyclists, and drivers are often unaware of their immediate surroundings. This auditory and visual "tunnel vision" makes it easy to miss the passive warnings at many crossings.</p>
+                </div>
+                <div class="bg-slate-50 p-6 rounded-lg shadow-lg cursor-pointer transition-all hover:shadow-xl" onclick="toggleCard('card-danger')">
+                    <h3 class="text-xl font-semibold text-rx-black mb-2">Invisible Danger</h3>
+                    <p class="text-slate-600" id="card-danger">Railroad crossings and tracks often lack clear visibility, particularly in unfamiliar areas, dense foliage, or bad weather. <span class="text-rx-yellow font-medium block mt-2">Click to read more...</span></p>
+                    <p class="text-slate-600 hidden" id="card-danger-more">Railroad crossings and tracks often lack clear visibility, particularly in unfamiliar areas, dense foliage, or bad weather. Users may not realize they are in a danger zone until it is too late.</p>
+                </div>
+                <div class="bg-slate-50 p-6 rounded-lg shadow-lg cursor-pointer transition-all hover:shadow-xl" onclick="toggleCard('card-inspiration')">
+                    <h3 class="text-xl font-semibold text-rx-black mb-2">Our Inspiration</h3>
+                    <p class="text-slate-600" id="card-inspiration">This app is driven by a mission to prevent future tragedies after the loss of a friend in a preventable, distraction-related railroad accident. <span class="text-rx-yellow font-medium block mt-2">Click to read more...</span></p>
+                    <p class="text-slate-600 hidden" id="card-inspiration-more">This app is driven by a mission to prevent future tragedies after the loss of a friend in a preventable, distraction-related railroad accident. We are building the solution we wish had existed for him.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="solution" class="mb-16 scroll-mt-20 bg-white p-6 rounded-lg shadow-xl">
+            <h2 class="text-3xl font-bold text-rx-black mb-2">Our Solution: A Proactive Warning System</h2>
+            <p class="text-lg text-slate-600 mb-6">
+                RXRail is designed to be a digital safety companion that works silently in the background. This interactive diagram demonstrates the core warning flow, from initial detection to the final alert, which counters the problem of user distraction.
+            </p>
+
+            <div class="bg-slate-50 p-6 rounded-lg shadow-lg">
+                <div class="flex flex-col md:flex-row gap-6 md:gap-8 items-center">
+                    <div class="w-full md:w-1/3">
+                        <h3 class="text-2xl font-semibold text-rx-black mb-4">How It Works</h3>
+                        <div class="space-y-4">
+                            <div id="step-1" class="p-4 rounded-lg border-2 border-rx-yellow bg-yellow-50 transition-all">
+                                <h4 class="font-bold text-rx-black">Step 1: Background Monitoring</h4>
+                                <p class="text-sm text-slate-700">The app runs in the background, even with the screen off, comparing your GPS position with crossings from the FRA Grade Crossing Inventory stored on the phone.</p>
+                            </div>
+                            <div id="step-2" class="p-4 rounded-lg border border-slate-200 bg-white transition-all opacity-60">
+                                <h4 class="font-bold text-slate-800">Step 2: Proximity Warning</h4>
+                                <p class="text-sm text-slate-600">When a crossing ahead comes within the warning distance (200 m by default, adjustable in settings), the app sounds an alert, speaks a warning and vibrates. See the visual example below.</p>
+                            </div>
+                            <div id="step-3" class="p-4 rounded-lg border border-slate-200 bg-white transition-all opacity-60">
+                                <h4 class="font-bold text-slate-800">Step 3: User Alerted</h4>
+                                <p class="text-sm text-slate-600">The user, now aware, can look up, remove headphones, and stop safely, preventing a distraction-related accident.</p>
+                            </div>
+                        </div>
+                        <div class="mt-6 flex space-x-4">
+                            <button id="prev-step" class="bg-slate-200 text-slate-700 px-4 py-2 rounded-lg font-medium hover:bg-slate-300 transition-all opacity-50" disabled>Previous</button>
+                            <button id="next-step" class="bg-rx-black text-white px-4 py-2 rounded-lg font-medium hover:bg-slate-700 transition-all">Next Step</button>
+                        </div>
+                    </div>
+                    <div class="w-full md:w-2/3 flex flex-col justify-center items-center">
+                        <div class="w-64 h-[480px] bg-slate-800 rounded-3xl p-4 shadow-2xl border-4 border-slate-900 mb-6">
+                            <div class="w-full h-full bg-slate-100 rounded-xl flex flex-col justify-center items-center p-4" id="phone-screen">
+                                <div id="screen-1" class="text-center transition-opacity duration-300">
+                                    <span class="text-6xl">🗺️</span>
+                                    <p class="font-medium text-slate-700 mt-4">Navigating normally...</p>
+                                    <p class="text-sm text-slate-500">(Monitoring in background)</p>
+                                </div>
+                                <div id="screen-2" class="text-center transition-opacity duration-300 opacity-0 hidden">
+                                    <span class="text-6xl animate-pulse">⚠️</span>
+                                    <h3 class="text-xl font-bold text-rx-yellow mt-4">WARNING</h3>
+                                    <p class="font-medium text-slate-700 mt-2">Approaching Railroad Crossing</p>
+                                    <p class="text-sm text-slate-500">(200m)</p>
+                                </div>
+                                <div id="screen-3" class="text-center transition-opacity duration-300 opacity-0 hidden">
+                                    <span class="text-6xl">👍</span>
+                                    <h3 class="text-xl font-bold text-green-600 mt-4">SAFE</h3>
+                                    <p class="font-medium text-slate-700 mt-2">User is aware and safe.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="w-full">
+                            <h4 class="text-lg font-semibold text-rx-black mb-2 border-t pt-4">Proximity Alert Visual Aid</h4>
+                            <p class="text-sm text-slate-600 mb-2">The core value proposition is the visual and auditory escalation:</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="tech" class="mb-16 scroll-mt-20 bg-white p-6 rounded-lg shadow-xl">
+            <h2 class="text-3xl font-bold text-rx-black mb-2">Technology & Data Architecture</h2>
+            <p class="text-lg text-slate-600 mb-6">
+                The app's reliability is built on a foundation of official government data and modern cloud technology. This flow shows how data moves from its source to the user's device to provide a life-saving alert. This entire diagram is built with HTML and Tailwind.
+            </p>
+            
+            <div class="bg-slate-50 p-6 rounded-lg shadow-lg">
+                <div class="flex flex-col md:flex-row md:space-x-4">
+                    <div class="flex-1 mb-4 md:mb-0">
+                        <h3 class="text-lg font-semibold text-rx-black border-b-2 border-rx-yellow pb-2 mb-3">1. Data Sources</h3>
+                        <div class="space-y-3">
+                            <div class="bg-yellow-50 p-4 rounded-lg border border-rx-yellow">
+                                <h4 class="font-bold text-rx-black">FRA Incident Records</h4>
+                                <p class="text-sm text-slate-600">Official crossing incident reports, shown in the app's news feed (data.transportation.gov).</p>
+                            </div>
+                            <div class="bg-yellow-50 p-4 rounded-lg border border-rx-yellow">
+                                <h4 class="font-bold text-rx-black">FRA Grade Crossing Inventory</h4>
+                                <p class="text-sm text-slate-600">Location and warning-device details for crossings across the United States.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="hidden md:flex items-center justify-center text-3xl text-slate-400 px-4">→</div>
+
+                    <div class="flex-1 mb-4 md:mb-0">
+                        <h3 class="text-lg font-semibold text-slate-700 border-b-2 border-slate-200 pb-2 mb-3">2. On-Device Processing</h3>
+                        <div class="space-y-3">
+                            <div class="bg-slate-100 p-4 rounded-lg border border-slate-200">
+                                <h4 class="font-bold text-rx-black">No RXRail Server</h4>
+                                <p class="text-sm text-slate-600">The app fetches crossing data directly from the public sources. There is no account and no RXRail backend.</p>
+                            </div>
+                            <div class="bg-slate-100 p-4 rounded-lg border border-slate-200">
+                                <h4 class="font-bold text-rx-black">Local Storage</h4>
+                                <p class="text-sm text-slate-600">Crossings and map tiles are saved on the phone; a whole state can be downloaded for offline use.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="hidden md:flex items-center justify-center text-3xl text-slate-400 px-4">→</div>
+
+                    <div class="flex-1">
+                        <h3 class="text-lg font-semibold text-green-700 border-b-2 border-green-200 pb-2 mb-3">3. User Application</h3>
+                        <div class="space-y-3">
+                            <div class="bg-green-50 p-4 rounded-lg border border-green-200">
+                                <h4 class="font-bold text-rx-black">Mobile App (Flutter)</h4>
+                                <p class="text-sm text-slate-600">Android today; iOS in progress. Maps from OpenStreetMap and OpenRailwayMap.</p>
+                            </div>
+                            <div class="bg-green-50 p-4 rounded-lg border border-green-200">
+                                <h4 class="font-bold text-rx-black">Proximity Alerts</h4>
+                                <p class="text-sm text-slate-600">Sound, spoken warning and vibration from live GPS; also warns if you stop on the tracks.</p>
+                            </div>
+                            <div class="bg-green-50 p-4 rounded-lg border border-green-200">
+                                <h4 class="font-bold text-rx-black">Background Service</h4>
+                                <p class="text-sm text-slate-600">A foreground location service that restarts itself if the phone shuts it down, with OS geofencing as a safety net.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="news" class="scroll-mt-20 bg-white p-6 rounded-lg shadow-xl">
+            <h2 class="text-3xl font-bold text-rx-black mb-2">News & Safety Center</h2>
+            <p class="text-lg text-slate-600 mb-6">
+                Beyond alerts, RXRail aims to educate and inform. This section demonstrates the app's content features, providing users with up-to-date safety news and timeless educational resources.
+            </p>
+
+            <div class="bg-slate-50 rounded-lg shadow-lg">
+                <div class="border-b border-slate-200">
+                    <nav class="-mb-px flex space-x-4" aria-label="Tabs">
+                        <button id="tab-videos" class="w-1/2 py-4 px-1 text-center border-b-2 font-medium text-sm text-rx-black border-rx-yellow">
+                            Rail Safety Tips Videos
+                        </button>
+                        <button id="tab-news" class="w-1/2 py-4 px-1 text-center border-b-2 font-medium text-sm text-slate-500 border-transparent hover:text-rx-black hover:border-slate-300">
+                            Recent Crossing Incidents
+                        </button>
+                    </nav>
+                </div>
+                
+                <div class="p-6">
+                    <div id="content-videos">
+                        <h3 class="text-xl font-semibold text-rx-black mb-4">Rail Safety Tips Videos</h3>
+                        <div id="video-content" class="space-y-4">
+                            <!-- Video content will be loaded here -->
+                        </div>
+                         <div id="video-pagination" class="flex justify-center items-center mt-4 space-x-2">
+                            <button id="prev-page" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 disabled:opacity-50">Previous</button>
+                            <span id="page-info" class="text-sm font-medium text-slate-700">Page 1 of 4</span>
+                            <button id="next-page" class="px-4 py-2 bg-rx-black text-white rounded-lg hover:bg-slate-700 disabled:opacity-50">Next</button>
+                        </div>
+                    </div>
+
+                    <div id="content-news" class="hidden">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-xl font-semibold text-rx-black">Recent Crossing Incidents <span class="block text-xs font-normal text-slate-500">From the <a class="underline" href="https://data.transportation.gov/d/icqf-xf4w" target="_blank" rel="noopener noreferrer">FRA public dataset</a>; reports appear a few weeks after an incident.</span></h3>
+                            <div>
+                                <label for="state-select" class="sr-only">Select State</label>
+                                <select id="state-select" class="rounded-md border-gray-300 shadow-sm focus:border-rx-yellow focus:ring-rx-yellow sm:text-sm">
+                                    <!-- States will be populated here -->
+                                </select>
+                            </div>
+                        </div>
+                        <div id="news-content" class="space-y-4">
+                            <div class="text-center py-8">
+                                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-rx-yellow mx-auto"></div>
+                                <p class="mt-4 text-gray-600">Loading recent incident records...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="disclaimer" class="mt-16 mb-8 p-6 bg-white rounded-lg shadow-xl border-t border-slate-200">
+            <h3 class="text-xl font-bold text-rx-black mb-4 border-b pb-2">RXRail App Disclaimer</h3>
+            <p class="text-sm text-slate-600 mb-4">
+                The RXRail App uses publicly available data from the Federal Railroad Administration Grade Crossing Inventory and community-sourced map data from OpenStreetMap and OpenRailwayMap to identify railroad crossings and track locations. While every effort is made to ensure accuracy, RXRail cannot guarantee that all data is current, complete, or free of errors.
+            </p>
+            <p class="text-sm font-semibold text-rx-black mb-2">By using this app, you acknowledge and agree that:</p>
+            <ul class="list-disc list-inside space-y-2 text-sm text-slate-600 ml-4">
+                <li>The RXRail development team, contributors, and data providers assume no liability for any loss, injury, or damage—direct or indirect—arising from the use of this app or the information it provides.</li>
+                <li>Alerts and map data may occasionally be outdated, incomplete, or temporarily inaccurate due to GPS limitations, system constraints, or real-world changes.</li>
+                <li>RXRail is a supplemental safety tool, not a replacement for personal awareness, official signage, or local safety warnings.</li>
+                <li>In case of an emergency near a railroad crossing, users should contact the railroad emergency number posted at the site or call local emergency services immediately.</li>
+                <li>Use of this app constitutes acceptance of these terms and acknowledgment that you do so at your own risk.</li>
+            </ul>
+        </section>
+    
+    </main>
+
+    <footer class="bg-rx-black mt-16">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center text-sm">
+            <p class="text-rx-yellow">&copy; 2025–2026 RXRail Project.</p>
+            <p class="mt-1 text-slate-300">An open-source project to save lives.</p>
+        </div>
+    </footer>
+
+    <script>
+        // --- Video JSON Data ---
+        const videoData = [
+          {
+            "id": 1,
+            "title": "Stop. Trains Can't (English 15 s)",
+            "source": "USDOT / NHTSA / FRA",
+            "duration": "0:15",
+            "url": "https://www.youtube.com/watch?v=HrsoLgwxG7Y",
+            "embed": "https://www.youtube.com/embed/HrsoLgwxG7Y",
+            "thumbnail": "https://i.ytimg.com/vi/HrsoLgwxG7Y/hqdefault.jpg"
+          },
+          {
+            "id": 2,
+            "title": "You Know It's True – Surveillance Spot (15 s)",
+            "source": "USDOT / NHTSA",
+            "duration": "0:15",
+            "url": "https://www.youtube.com/watch?v=MmOVQhOqSM8",
+            "embed": "https://www.youtube.com/embed/MmOVQhOqSM8",
+            "thumbnail": "https://i.ytimg.com/vi/MmOVQhOqSM8/hqdefault.jpg"
+          },
+          {
+            "id": 3,
+            "title": "Driver's Education Video - Railroad Crossing Safety",
+            "source": "Gary W Ballard (Radio Trainman)",
+            "duration": "4:43",
+            "url": "https://www.youtube.com/watch?v=Bc3QybSLvEg",
+            "embed": "https://www.youtube.com/watch?v=Bc3QybSLvEg",
+            "thumbnail": "https://i.ytimg.com/vi/Bc3QybSLvEg/hqdefault.jpg"
+          },
+          {
+            "id": 4,
+            "title": "Railroad Crossing Safety for Professional Drivers",
+            "source": "Federal Railroad Administration",
+            "duration": "5:31",
+            "url": "https://www.youtube.com/watch?v=H3-UZqcPZw8",
+            "embed": "https://www.youtube.com/embed/H3-UZqcPZw8",
+            "thumbnail": "https://i.ytimg.com/vi/H3-UZqcPZw8/hqdefault.jpg"
+          },
+          {
+            "id": 5,
+            "title": "Operation Lifesaver – A Guide to Railroad Crossing Safety",
+            "source": "Operation Lifesaver / USDOT Partner",
+            "duration": "2:59",
+            "url": "https://www.youtube.com/watch?v=kTN0yZhPUvY",
+            "embed": "https://www.youtube.com/embed/kTN0yZhPUvY",
+            "thumbnail": "https://i.ytimg.com/vi/kTN0yZhPUvY/hqdefault.jpg"
+          },
+          {
+            "id": 6,
+            "title": "Train Rail Road Crossings. Driver Education On How To Cross Train Tracks Safely",
+            "source": "Nevada Drive Academy DMV Licensed Driving School",
+            "duration": "4:54",
+            "url": "https://www.youtube.com/watch?v=lAKx6cgP2uk",
+            "embed": "https://www.youtube.com/watch?v=lAKx6cgP2uk",
+            "thumbnail": "https://i.ytimg.com/vi/lAKx6cgP2uk/hqdefault.jpg"
+          },
+          {
+            "id": 7,
+            "title": "Top Ten Traffic Tips #9 Railroad Crossings",
+            "source": "NYSDMV",
+            "duration": "0:35",
+            "url": "https://www.youtube.com/shorts/9hNBlx-9Vm4",
+            "embed": "https://www.youtube.com/shorts/9hNBlx-9Vm4",
+            "thumbnail": "https://i.ytimg.com/vi/9hNBlx-9Vm4/hqdefault.jpg"
+          },
+          {
+            "id": 8,
+            "title": "IPedestrian Rail Safety at Transit Crossings - Two Tracks",
+            "source": "Operation Lifesaver",
+            "duration": "0:25",
+            "url": "https://www.youtube.com/shorts/OT9bSprt0yw",
+            "embed": "https://www.youtube.com/shorts/OT9bSprt0yw",
+            "thumbnail": "https://i.ytimg.com/vi/OT9bSprt0yw/hqdefault.jpg"
+          },
+          {
+            "id": 9,
+            "title": "Railroad Safety - Do's and Don'ts",
+            "source": "BBT609",
+            "duration": "11:01",
+            "url": "https://www.youtube.com/watch?v=DXubsyGnJYA",
+            "embed": "https://www.youtube.com/watch?v=DXubsyGnJYA",
+            "thumbnail": "https://i.ytimg.com/vi/DXubsyGnJYA/hqdefault.jpg"
+          },
+          {
+            "id": 10,
+            "title": "Railroad Crossing Safety with CTDOT",
+            "source": "Connecticut Department of Transportation",
+            "duration": "2:01",
+            "url": "https://www.youtube.com/watch?v=iwoMgvNEqsY",
+            "embed": "https://www.youtube.com/embed/iwoMgvNEqsY",
+            "thumbnail": "https://i.ytimg.com/vi/iwoMgvNEqsY/hqdefault.jpg"
+          },
+          {
+            "id": 11,
+            "title": "September Law of the Month: Rail Crossing Safety",
+            "source": "Wisconsin Department of Transportation",
+            "duration": "1:45",
+            "url": "https://www.youtube.com/watch?v=zXSKAo79HsU",
+            "embed": "https://www.youtube.com/embed/zXSKAo79HsU",
+            "thumbnail": "https://i.ytimg.com/vi/zXSKAo79HsU/hqdefault.jpg"
+          },
+          {
+            "id": 12,
+            "title": "Railroad Crossing Safety in Michigan",
+            "source": "Michigan Department of Transportation",
+            "duration": "2:33",
+            "url": "https://www.youtube.com/watch?v=muVzbB4i6po",
+            "embed": "https://www.youtube.com/embed/muVzbB4i6po",
+            "thumbnail": "https://i.ytimg.com/vi/muVzbB4i6po/hqdefault.jpg"
+          },
+          {
+            "id": 13,
+            "title": "Safety Around Railroad Crossings",
+            "source": "Local PSA Campaign",
+            "duration": "3:01",
+            "url": "https://www.youtube.com/watch?v=fnly2xj7uLQ",
+            "embed": "https://www.youtube.com/embed/fnly2xj7uLQ",
+            "thumbnail": "https://i.ytimg.com/vi/fnly2xj7uLQ/hqdefault.jpg"
+          },
+          {
+            "id": 14,
+            "title": "Why Railroad Incidents Are So Dangerous (Railroad Incident Safety Training)",
+            "source": "Hazmat Ops Training",
+            "duration": "14:51",
+            "url": "https://www.youtube.com/watch?v=rLaMccFoFSc",
+            "embed": "https://www.youtube.com/watch?v=rLaMccFoFSc",
+            "thumbnail": "https://i.ytimg.com/vi/rLaMccFoFSc/hqdefault.jpg"
+          },
+          {
+            "id": 15,
+            "title": "Near Miss at Rail Crossing – Driver Cam Footage",
+            "source": "FRA Safety Archive",
+            "duration": "0:48",
+            "url": "https://www.youtube.com/watch?v=bwM8QM27ca0",
+            "embed": "https://www.youtube.com/embed/bwM8QM27ca0",
+            "thumbnail": "https://i.ytimg.com/vi/bwM8QM27ca0/hqdefault.jpg"
+          },
+          {
+            "id": 16,
+            "title": "BeRailSafe- Law Enforcement Training",
+            "source": "NCDOTcommunications",
+            "duration": "9:20",
+            "url": "https://www.youtube.com/watch?v=9a9Yra-RdpQ",
+            "embed": "https://www.youtube.com/watch?v=9a9Yra-RdpQ",
+            "thumbnail": "https://i.ytimg.com/vi/9a9Yra-RdpQ/hqdefault.jpg"
+          },
+          {
+            "id": 17,
+            "title": "Stop Trains Can't – Behind the Scenes",
+            "source": "USDOT / NHTSA Campaign",
+            "duration": "1:53",
+            "url": "https://www.youtube.com/watch?v=szaQ3hXvzfw",
+            "embed": "https://www.youtube.com/embed/szaQ3hXvzfw",
+            "thumbnail": "https://i.ytimg.com/vi/szaQ3hXvzfw/hqdefault.jpg"
+          },
+          {
+            "id": 18,
+            "title": "Stay Off the Tracks",
+            "source": "NCDOTcommunications",
+            "duration": "0:40",
+            "url": "https://www.youtube.com/watch?v=HDyy5eu7MAI",
+            "embed": "https://www.youtube.com/watch?v=HDyy5eu7MAI",
+            "thumbnail": "https://i.ytimg.com/vi/HDyy5eu7MAI/hqdefault.jpg"
+          },
+          {
+            "id": 19,
+            "title": "How Railroad Crossings Work",
+            "source": "FRA Education Series",
+            "duration": "3:50",
+            "url": "https://www.youtube.com/watch?v=9kRJPSVdzlM",
+            "embed": "https://www.youtube.com/embed/9kRJPSVdzlM",
+            "thumbnail": "https://i.ytimg.com/vi/9kRJPSVdzlM/hqdefault.jpg"
+          },
+          {
+            "id": 20,
+            "title": "Rail Safety – Family Awareness PSA",
+            "source": "Operation Lifesaver Kids Edition",
+            "duration": "2:20",
+            "url": "https://www.youtube.com/watch?v=x5JNai8AqSw",
+            "embed": "https://www.youtube.com/embed/x5JNai8AqSw",
+            "thumbnail": "https://i.ytimg.com/vi/x5JNai8AqSw/hqdefault.jpg"
+          },
+          {
+            "id": 21,
+            "title": "Railroad Crossing Idiots: The Symphony",
+            "source": "The Central Texas Railfan",
+            "duration": "2:00",
+            "url": "https://www.youtube.com/watch?v=cKIcHJcexVc",
+            "embed": "https://www.youtube.com/watch?v=cKIcHJcexVc",
+            "thumbnail": "https://i.ytimg.com/vi/cKIcHJcexVc/hqdefault.jpg"
+          }, 
+          {
+            "id": 22,
+            "title": "Craziest Train Collisions and Mistakes Caught On Camera",
+            "source": "Most Dangerous",
+            "duration": "2:00",
+            "url": "https://www.youtube.com/watch?v=jQSr8WQuANU",
+            "embed": "https://www.youtube.com/watch?v=jQSr8WQuANU",
+            "thumbnail": "https://i.ytimg.com/vi/jQSr8WQuANU/hqdefault.jpg"                 
+          }, 
+          {
+            "id": 23,
+            "title": "Ryan's Brain - Drive Safe Near Trains Videos -Railroad Crossing Safety Signs",
+            "source": "Operation Lifesaver",
+            "duration": "4:49",
+            "url": "https://www.youtube.com/watch?v=YneRRYXlgVk",
+            "embed": "https://www.youtube.com/watch?v=YneRRYXlgVk",
+            "thumbnail": "https://i.ytimg.com/vi/YneRRYXlgVk/hqdefault.jpg"
+          },       
+          {
+            "id": 24,
+            "title": "A helpful sign: there's a better number than 911 for railroad emergencies",
+            "source": "KY3 News - Springfield, Mo.",
+            "duration": "2:14",
+            "url": "https://www.youtube.com/watch?v=VEhOQDrDIg4",
+            "embed": "https://www.youtube.com/watch?v=VEhOQDrDIg4",
+            "thumbnail": "https://i.ytimg.com/vi/VEhOQDrDIg4/hqdefault.jpg"
+          }                    
+        ];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // --- Mobile Nav ---
+            const mobileNav = document.getElementById('mobile-nav');
+            mobileNav.addEventListener('change', (e) => {
+                window.location.hash = e.target.value;
+            });
+
+            // --- Section 1: Chart.js ---
+            const ctx = document.getElementById('fatalityChart').getContext('2d');
+            // Deaths in highway-rail grade crossing incidents, summed from FRA Form 57 source data
+            // (data.transportation.gov/d/icqf-xf4w). These are the values as of 2026-12-11;
+            // refreshFatalityStats() below replaces them with the current figures on page load.
+            const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            let fatalityYears = [
+                { year: 2020, killed: 220, lastMonth: 12 }, { year: 2021, killed: 270, lastMonth: 12 },
+                { year: 2022, killed: 306, lastMonth: 12 }, { year: 2023, killed: 288, lastMonth: 12 },
+                { year: 2024, killed: 300, lastMonth: 12 }, { year: 2025, killed: 313, lastMonth: 12 },
+                { year: 2026, killed: 221, lastMonth: 9 }
+            ];
+            // A year still being reported is labelled with the months it covers so it is not read as a full year.
+            const yearLabel = y => y.lastMonth < 12 ? `${y.year} (Jan–${MONTH_NAMES[y.lastMonth - 1]})` : String(y.year);
+            const fullYears = () => fatalityYears.filter(y => y.lastMonth === 12).slice(-5);
+            const averageKilled = () => Math.round(fullYears().reduce((sum, y) => sum + y.killed, 0) / fullYears().length);
+            const fatalityData = fatalityYears.map(y => y.killed);
+            const fatalityChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: fatalityYears.map(yearLabel),
+                    datasets: [{
+                        label: 'Annual Fatalities',
+                        data: fatalityData,
+                        backgroundColor: 'rgba(255, 165, 0, 0.8)', 
+                        borderColor: 'rgba(255, 165, 0, 1)',
+                        borderWidth: 1,
+                        borderRadius: 4,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Number of Fatalities'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Year'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ` ${context.dataset.label}: ${context.formattedValue}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // --- Section 1: Counter ---
+            const counter = document.getElementById('fatality-counter');
+            const averageNote = document.getElementById('fatality-average-note');
+            let counterTimer = null;
+            function showAverage() {
+                const endValue = averageKilled();
+                const span = fullYears();
+                averageNote.textContent = `(US average, ${span[0].year}–${span[span.length - 1].year})`;
+                clearInterval(counterTimer);
+                let current = 0;
+                counterTimer = setInterval(() => {
+                    current = Math.min(current + 3, endValue);
+                    counter.textContent = current;
+                    if (current >= endValue) clearInterval(counterTimer);
+                }, 20);
+            }
+            showAverage();
+
+            async function refreshFatalityStats() {
+                const url = 'https://data.transportation.gov/resource/icqf-xf4w.json'
+                    + '?$select=' + encodeURIComponent('year4, sum(totkld::number) as killed, max(month) as lastmonth')
+                    + '&$group=year4&$order=' + encodeURIComponent('year4 DESC') + '&$limit=7';
+                try {
+                    const response = await fetch(url);
+                    if (!response.ok) throw new Error('FRA request failed: ' + response.status);
+                    const rows = (await response.json())
+                        .map(r => ({ year: Number(r.year4), killed: Number(r.killed), lastMonth: Number(r.lastmonth) }))
+                        .filter(y => y.year > 2000 && Number.isFinite(y.killed) && y.lastMonth >= 1 && y.lastMonth <= 12)
+                        .reverse();
+                    if (rows.filter(y => y.lastMonth === 12).length < 3) throw new Error('Unexpected FRA response');
+                    fatalityYears = rows;
+                    fatalityChart.data.labels = fatalityYears.map(yearLabel);
+                    fatalityChart.data.datasets[0].data = fatalityYears.map(y => y.killed);
+                    fatalityChart.update();
+                    showAverage();
+                } catch (error) {
+                    console.error('Keeping built-in fatality figures:', error);
+                }
+            }
+            refreshFatalityStats();
+
+            // --- Section 1: Toggle Cards ---
+            window.toggleCard = (id) => {
+                const card = document.getElementById(id);
+                const cardMore = document.getElementById(id + '-more');
+                card.classList.toggle('hidden');
+                cardMore.classList.toggle('hidden');
+            };
+
+            // --- Section 2: Interactive Solution ---
+            let currentStep = 1;
+            const steps = [document.getElementById('step-1'), document.getElementById('step-2'), document.getElementById('step-3')];
+            const screens = [document.getElementById('screen-1'), document.getElementById('screen-2'), document.getElementById('screen-3')];
+            const prevBtn = document.getElementById('prev-step');
+            const nextBtn = document.getElementById('next-step');
+
+            function updateStepUI() {
+                steps.forEach((step, index) => {
+                    if (index + 1 === currentStep) {
+                        step.classList.add('border-rx-yellow', 'bg-yellow-50', 'opacity-100');
+                        step.classList.remove('border-slate-200', 'bg-white', 'opacity-60');
+                    } else {
+                        step.classList.remove('border-rx-yellow', 'bg-yellow-50', 'opacity-100');
+                        step.classList.add('border-slate-200', 'bg-white', 'opacity-60');
+                    }
+                });
+                screens.forEach((screen, index) => {
+                    if (index + 1 === currentStep) {
+                        screen.classList.remove('hidden', 'opacity-0');
+                    } else {
+                        screen.classList.add('hidden', 'opacity-0');
+                    }
+                });
+
+                if (currentStep === 1) {
+                    prevBtn.disabled = true;
+                    prevBtn.classList.add('opacity-50');
+                } else {
+                    prevBtn.disabled = false;
+                    prevBtn.classList.remove('opacity-50');
+                }
+
+                if (currentStep === 3) {
+                    nextBtn.disabled = true;
+                    nextBtn.classList.add('opacity-50');
+                } else {
+                    nextBtn.disabled = false;
+                    nextBtn.classList.remove('opacity-50');
+                }
+            }
+
+            nextBtn.addEventListener('click', () => {
+                if (currentStep < 3) {
+                    currentStep++;
+                    updateStepUI();
+                }
+            });
+
+            prevBtn.addEventListener('click', () => {
+                if (currentStep > 1) {
+                    currentStep--;
+                    updateStepUI();
+                }
+            });
+
+            updateStepUI();
+
+            // --- Section 4: Tabs & News Feed ---
+            const tabNews = document.getElementById('tab-news');
+            const tabVideos = document.getElementById('tab-videos'); 
+            const contentNews = document.getElementById('content-news');
+            const contentVideos = document.getElementById('content-videos');
+            const stateSelect = document.getElementById('state-select');
+            const newsContent = document.getElementById('news-content');
+            const videoContent = document.getElementById('video-content'); 
+
+            // --- Video Pagination Setup ---
+            let currentPage = 1;
+            const videosPerPage = 6;
+            const totalPages = Math.ceil(videoData.length / videosPerPage);
+            const prevPageBtn = document.getElementById('prev-page');
+            const nextPageBtn = document.getElementById('next-page');
+            const pageInfoSpan = document.getElementById('page-info');
+
+            const allUSStates = [
+                'Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'Florida', 
+                'Georgia', 'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 
+                'Maine', 'Maryland', 'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi', 'Missouri', 'Montana', 
+                'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'North Carolina', 
+                'North Dakota', 'Ohio', 'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island', 'South Carolina', 
+                'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 
+                'Wisconsin', 'Wyoming'
+            ];
+
+            // Populate 50-State Dropdown
+            allUSStates.forEach(state => {
+                const option = document.createElement('option');
+                option.value = state;
+                option.textContent = state;
+                stateSelect.appendChild(option);
+            });
+            stateSelect.value = 'North Carolina';
+
+            // Recent crossing incidents straight from the FRA public dataset (same source the app uses).
+            // data.transportation.gov sends CORS headers, so no proxy is needed.
+            const FRA_INCIDENTS = 'https://data.transportation.gov/resource/icqf-xf4w.json';
+            const STATE_FIPS = {'Alabama':1,'Alaska':2,'Arizona':4,'Arkansas':5,'California':6,'Colorado':8,'Connecticut':9,'Delaware':10,'Florida':12,'Georgia':13,'Hawaii':15,'Idaho':16,'Illinois':17,'Indiana':18,'Iowa':19,'Kansas':20,'Kentucky':21,'Louisiana':22,'Maine':23,'Maryland':24,'Massachusetts':25,'Michigan':26,'Minnesota':27,'Mississippi':28,'Missouri':29,'Montana':30,'Nebraska':31,'Nevada':32,'New Hampshire':33,'New Jersey':34,'New Mexico':35,'New York':36,'North Carolina':37,'North Dakota':38,'Ohio':39,'Oklahoma':40,'Oregon':41,'Pennsylvania':42,'Rhode Island':44,'South Carolina':45,'South Dakota':46,'Tennessee':47,'Texas':48,'Utah':49,'Vermont':50,'Virginia':51,'Washington':53,'West Virginia':54,'Wisconsin':55,'Wyoming':56};
+            let newsRequestId = 0;
+
+            // Remote text is untrusted: set it with textContent, never innerHTML.
+            function el(tag, className, text) {
+                const node = document.createElement(tag);
+                node.className = className;
+                if (text !== undefined) node.textContent = text;
+                return node;
+            }
+
+            function titleCase(text) {
+                return (text || '').toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).trim();
+            }
+
+            // FRA caps the street field at 20 characters and often prefixes a road class (LS/, LR/).
+            // ponytail: completes a cut-off last word from a short list; unknown cut-offs stay as FRA recorded them.
+            const STREET_WORDS = ['STREET', 'ROAD', 'AVENUE', 'DRIVE', 'HIGHWAY', 'BOULEVARD', 'LANE', 'CROSSING'];
+            function streetName(raw) {
+                let s = (raw || '').trim();
+                const cut = s.length === 20 && s.match(/[A-Za-z]{2,}$/);
+                const full = cut && STREET_WORDS.find(w => w.startsWith(cut[0].toUpperCase()));
+                if (full) s = s.slice(0, -cut[0].length) + full;
+                return titleCase(s.replace(/^(LS|LR|CITY|LOCAL ROAD)\//i, '').replace(/\//g, ' / '))
+                    .replace(/\b(Sr|Cr|Us|Fm|Ne|Nw|Se|Sw)\b/g, m => m.toUpperCase())
+                    .replace(/\.+$/, '');
+            }
+
+            function showNewsMessage(message) {
+                newsContent.replaceChildren(el('p', 'text-center py-8 text-gray-600', message));
+            }
+
+            function createIncidentCard(row, state) {
+                const killed = Number(row.totkld) || 0;
+                const injured = Number(row.totinj) || 0;
+                const severity = killed > 0 ? 'Fatal crossing incident'
+                    : injured > 0 ? 'Injury crossing incident' : 'Crossing incident';
+                const place = [titleCase(row.city), state].filter(Boolean).join(', ');
+                const date = new Date(Number(row.year4), (Number(row.month) || 1) - 1, Number(row.day) || 1);
+                const details = [
+                    row.highway ? 'At ' + streetName(row.highway) + '.' : '',
+                    killed > 0 ? killed + ' killed.' : '',
+                    injured > 0 ? injured + ' injured.' : '',
+                    killed + injured === 0 ? 'No injuries reported.' : ''
+                ].filter(Boolean).join(' ');
+
+                const card = el('div', 'bg-white p-4 rounded-lg shadow-md border border-slate-200 mb-4');
+                card.appendChild(el('h4', 'text-lg font-bold mb-2 text-rx-black', severity + ' in ' + place));
+                card.appendChild(el('p', 'text-sm text-gray-500 mb-3',
+                    date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })));
+                card.appendChild(el('p', 'text-gray-600 text-sm', details));
+                return card;
+            }
+
+            async function loadLiveRailwayNews(state) {
+                const requestId = ++newsRequestId;
+                showNewsMessage('Loading recent incident records for ' + state + '...');
+                const fips = STATE_FIPS[state];
+                if (!fips) {
+                    showNewsMessage('No incident records available for ' + state + '.');
+                    return;
+                }
+                const query = '?state=' + fips
+                    + '&$select=year4,month,day,city,totkld,totinj,highway'
+                    + '&$order=' + encodeURIComponent('year4 DESC, month DESC, day DESC') + '&$limit=6';
+
+                try {
+                    const response = await fetch(FRA_INCIDENTS + query);
+                    if (!response.ok) throw new Error('FRA request failed: ' + response.status);
+                    const rows = await response.json();
+                    if (requestId !== newsRequestId) return; // a newer state was picked meanwhile
+                    if (!Array.isArray(rows) || rows.length === 0) {
+                        showNewsMessage('No incident records found for ' + state + '.');
+                        return;
+                    }
+                    newsContent.replaceChildren(...rows.map(row => createIncidentCard(row, state)));
+                } catch (error) {
+                    console.error('Error loading FRA incidents:', error);
+                    if (requestId === newsRequestId) {
+                        showNewsMessage('Unable to load incident records right now. Please try again later.');
+                    }
+                }
+            }
+
+            function updateVideoFeed() {
+                videoContent.innerHTML = '';
+                const start = (currentPage - 1) * videosPerPage;
+                const end = start + videosPerPage;
+                const videosToShow = videoData.slice(start, end);
+
+                videosToShow.forEach(video => {
+                    const videoCard = document.createElement('div');
+                    videoCard.className = 'p-4 rounded-lg bg-slate-50 border border-slate-200 flex space-x-4 items-start';
+                    
+                    const thumbnailHtml = `
+                        <a href="${video.url}" target="_blank" class="flex-shrink-0 relative">
+                            <img src="${video.thumbnail}" alt="Thumbnail for ${video.title}" class="w-24 h-16 object-cover rounded shadow-md">
+                            <span class="absolute bottom-0 right-0 bg-rx-black text-white text-xs px-1 py-0.5 rounded-br-lg">${video.duration}</span>
+                        </a>
+                    `;
+                    
+                    const infoHtml = `
+                        <div>
+                            <h4 class="font-semibold text-rx-black leading-tight">${video.title}</h4>
+                            <p class="text-xs text-slate-500 mt-0.5">Source: ${video.source}</p>
+                            <a href="${video.url}" target="_blank" class="text-xs text-rx-yellow hover:text-rx-black mt-1 inline-block">Watch Now</a>
+                        </div>
+                    `;
+                    
+                    videoCard.innerHTML = thumbnailHtml + infoHtml;
+                    videoContent.appendChild(videoCard);
+                });
+
+                pageInfoSpan.textContent = `Page ${currentPage} of ${totalPages}`;
+                prevPageBtn.disabled = currentPage === 1;
+                prevPageBtn.classList.toggle('opacity-50', currentPage === 1);
+                nextPageBtn.disabled = currentPage === totalPages;
+                nextPageBtn.classList.toggle('opacity-50', currentPage === totalPages);
+            }
+
+            // --- Pagination Event Handlers ---
+            prevPageBtn.addEventListener('click', () => {
+                if (currentPage > 1) {
+                    currentPage--;
+                    updateVideoFeed();
+                }
+            });
+
+            nextPageBtn.addEventListener('click', () => {
+                if (currentPage < totalPages) {
+                    currentPage++;
+                    updateVideoFeed();
+                }
+            });
+
+            // Tab Event Listeners 
+            tabNews.addEventListener('click', () => {
+                contentNews.classList.remove('hidden');
+                contentVideos.classList.add('hidden');
+                tabNews.classList.add('text-rx-black', 'border-rx-yellow');
+                tabVideos.classList.remove('text-rx-black', 'border-rx-yellow');
+                tabVideos.classList.add('text-slate-500', 'border-transparent');
+                loadLiveRailwayNews(stateSelect.value);
+            });
+
+            tabVideos.addEventListener('click', () => { 
+                contentVideos.classList.remove('hidden');
+                contentNews.classList.add('hidden');
+                tabVideos.classList.add('text-rx-black', 'border-rx-yellow');
+                tabNews.classList.remove('text-rx-black', 'border-rx-yellow');
+                tabNews.classList.add('text-slate-500', 'border-transparent');
+                currentPage = 1;
+                updateVideoFeed();
+            });
+
+            stateSelect.addEventListener('change', (e) => {
+                loadLiveRailwayNews(e.target.value);
+            });
+            
+            // Initial load
+            updateVideoFeed();
+            loadLiveRailwayNews('North Carolina');
+
+        });
+    </script>
+</body>
+</html>

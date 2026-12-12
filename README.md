@@ -15,25 +15,41 @@ Our goal is simple:
 
 ⭐ **Key Features**
 
-🚨 **Railway Proximity IntelAlert**
+🚨 **Crossing Alerts**
 
-Real-time alerts when approaching railroad tracks or crossings, even when the app is running in the background.
+A loud alert, a spoken warning and vibration as you approach a railroad crossing (200 m ahead by default, adjustable in settings). Alerts sound in vibrate mode and come through Do Not Disturb.
 
-📡 **Background Operation** (Ongoing Optimization ...) 
+📡 **Background Operation**
 
-RXRail continues monitoring while minimized or locked, keeping you protected at all times.
+RXRail keeps monitoring while minimized or locked, and restarts itself if the phone shuts it down. It needs "Allow all the time" location access and an exemption from battery optimization.
 
-🧭**Open Mapping Data**
+🛑 **Stopped on the Tracks**
 
-Powered by OpenStreetMap and OpenRailwayMap for global-track accuracy.
+Warns you if you come to a stop on a crossing, and gives extra advice at passive crossings (no gates or lights).
 
-👥 **Community Reporting** (Coming soon) 
+🗺️ **Offline Mode**
 
-Users can report missing or unsafe crossings to strengthen overall safety data.
+Download a whole state's map and crossings once; alerts keep working with no signal.
+
+🚗 **Park Reminder**
+
+After you park, a reminder to check for kids, pets and belongings.
+
+⚠️ **Crash Hotspots** (beta, opt-in)
+
+Advisories and map markers for road segments with a history of crashes, downloaded per state.
 
 📰 **Crash News & Safety Tips Videos**
 
-A curated feed of railroad incident news and educational safety tips.
+Recent crossing incidents for your state from Federal Railroad Administration records, plus rail safety videos.
+
+🧭 **Open Data**
+
+Crossings from the FRA Grade Crossing Inventory; maps from OpenStreetMap and OpenRailwayMap. U.S. coverage.
+
+📱 **Platforms**
+
+Android today. The iOS project is set up but not yet released.
 
 🧰 Technology Stack
 
@@ -43,16 +59,16 @@ RXRail is built using a modern, robust, and fully open-source foundation.
 | Component         | Technology                                        |
 | ----------------- | ------------------------------------------------- |
 | **Frontend**      | Flutter (Dart)                                    |
-| **Backend**       | Firebase or Supabase                              |
-| **Mapping**       | OpenStreetMap, OpenRailwayMap, Overpass API       |
+| **Backend**       | None: data is fetched from public sources and stored on the device |
+| **Mapping**       | OpenStreetMap, OpenRailwayMap (flutter_map, offline tile cache) |
 | **Routing / GPS** | OSRM Engine, geolocator                           |
-| **Data Feeds**    | FRA, NHTSA, curated news & YouTube safety sources |
+| **Data Feeds**    | FRA Grade Crossing Inventory and incident records (data.transportation.gov), YouTube safety videos |
 | **Hosting**       | GitHub Pages / rxrail.org                         |
 
 
 📲 ****Download the App****
 
-For now, clone and run locally:
+Android APK: see https://rxrail.org. To build from source:
 #  
     git clone https://github.com/metviz/rxrailnew.git
   
@@ -68,10 +84,10 @@ For now, clone and run locally:
 # ****RXRail Architecture Overview****
 
                 +-----------------------+
-                |     OpenStreetMap     |
+                | FRA Crossing Inventory|
                 +-----------+-----------+
                             |
-                            | Overpass API
+                            | data.transportation.gov
                             |
                 +-----------v-----------+
                 |   Data Processing     |
@@ -100,7 +116,7 @@ User Flow & Screenshots (coming soon)
 
 ⚖️ ****Disclaimer****
 
-RXRail uses publicly available, community-sourced data.
+RXRail uses publicly available government and community-sourced data.
 While we strive for accuracy, some data may be incomplete or outdated.
 RXRail is intended as a **supplemental safety tool**, not a replacement for personal awareness, official signage, or emergency instructions.
 

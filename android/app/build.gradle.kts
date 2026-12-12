@@ -1,8 +1,23 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Release signing lives outside the repository (this repo is public).
+// Point RXRAIL_KEY_PROPERTIES at a key.properties file, or keep one at
+// ~/.rxrail-signing/key.properties. Without it, release builds fall back to
+// the debug key so contributors can still build; such builds must not be published.
+val keyPropertiesFile = file(
+    System.getenv("RXRAIL_KEY_PROPERTIES")
+        ?: "${System.getProperty("user.home")}/.rxrail-signing/key.properties"
+)
+val keyProperties = Properties().apply {
+    if (keyPropertiesFile.exists()) keyPropertiesFile.inputStream().use { load(it) }
+}
+val hasReleaseKey = keyPropertiesFile.exists()
 
 android {
     aaptOptions {
@@ -31,9 +46,25 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = file(keyProperties.getProperty("storeFile"))
+                storePassword = keyProperties.getProperty("storePassword")
+                keyAlias = keyProperties.getProperty("keyAlias")
+                keyPassword = keyProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         getByName("release") {
-            signingConfig = signingConfigs.getByName("debug")
+            if (hasReleaseKey) {
+                signingConfig = signingConfigs.getByName("release")
+            } else {
+                logger.warn("WARNING: no release key at $keyPropertiesFile; signing release with the DEBUG key. Do not publish this build.")
+                signingConfig = signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
